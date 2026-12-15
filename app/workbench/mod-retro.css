@@ -1,0 +1,40 @@
+/* 主题、botView、botSettings、settingsBody、approvalButtons 来自工作台 workbench.css。 */
+.wbRetro > .col { min-width:0; }
+.wbRetro .botHead { padding-left:16px; }
+.wbRetro .botSettings { flex:none; }
+.wbRetro .pageTitle { height:38px; flex:none; padding-left:16px; font-weight:500; }
+.wbRetro .botLane > section { width:min(100%,360px); margin-bottom:24px; }
+.wbRetro .approvalButtons { margin-top:8px; flex-wrap:wrap; }
+.wbRetro form { overflow-wrap:anywhere; }
+.wbRetro form .field { height:auto; flex:none; padding:6px 10px; border-radius:8px; }
+/* prototype.html · reportCard / OpenBot AttachmentCards */
+.wbRetro .fileCard {
+  width:min(100%,360px);
+  min-height:56px;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 40px 40px;
+  align-items:center;
+  gap:6px;
+  padding:7px;
+  border:1px solid var(--hair);
+  background:var(--raised);
+  border-radius:12px;
+}
+.wbRetro .fileCard>button:first-child { justify-content:start; gap:10px; padding:0; text-align:left; }
+.wbRetro .fileCard .icon { width:40px; height:40px; }
+.wbRetro .fileTitle { display:grid; gap:1px; flex:1; grid-template-columns:minmax(0,1fr); }
+.wbRetro .fileTitle strong { font-size:14px; line-height:17px; font-weight:560; }
+.wbRetro .fileTitle small { font-size:13px; line-height:15px; white-space:normal; }
+.wbRetro .docIcon { width:32px; height:32px; flex:none; display:grid; place-items:center; background:#007cf729; color:var(--link); border-radius:8px; font-size:12px; }
+/* prototype.html · showReport / Orca markdown-preview.css, StatCard, CodexUsagePane */
+.wbRetro .reportBody { display:block; font-size:14px; line-height:1.7; color:var(--fg); overflow-wrap:anywhere; }
+.wbRetro .reportBody :is(h2,h3) { font-weight:600; margin:1.5em 0 .5em; }
+.wbRetro .reportBody h2:first-child { margin-top:0; font-size:1.4em; }
+.wbRetro .reportBody h3 { font-size:1.15em; }
+.wbRetro .readingStack { display:grid; gap:12px; margin-bottom:8px; }
+.wbRetro .readingStack>div { gap:12px; padding:12px 16px; border-radius:8px; border:1px solid color-mix(in srgb,var(--line) 50%,transparent); background:color-mix(in srgb,var(--card) 60%,transparent); }
+.wbRetro .readingStack strong { flex:none; font-size:18px; font-weight:600; }
+.wbRetro .reportBody footer { margin:24px 0 12px; }
+@container bot (max-width:715px) {
+  .wbRetro .botSettings { position:absolute; inset:0 0 0 auto; width:min(100%,360px); }
+}

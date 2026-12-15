@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>上下文用量</title>
+  <link rel="stylesheet" href="/wb/workbench.css">
+  <link rel="stylesheet" href="/wb/mod-usage.css">
+</head>
+<body>
+  <!-- 抄 Orca v1.4.304 NativeChatContextUsageRing.tsx；输入框照 T3 Composer / prototype.html §3.2、3.4。 -->
+  <main class="grow"></main>
+  <script type="module">
+    import { mount } from '/wb/mod-usage.js';
+    mount(document.querySelector('main'), {
+      async api(method, path) {
+        const res = await fetch(path, { method });
+        if (!res.ok) throw Error(String(res.status));
+        return res.json();
+      },
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "claude": [
+    {"type":"system","subtype":"init","model":"writer"},
+    {"type":"stream_event","event":{"type":"message_start","message":{"role":"assistant","model":"writer","usage":{"input_tokens":7000}}}},
+    {"type":"assistant","message":{"role":"assistant","model":"writer","usage":{"input_tokens":12000,"cache_read_input_tokens":4000,"cache_creation_input_tokens":2000,"output_tokens":900}}},
+    {"type":"result","subtype":"success","num_turns":2,"usage":{"input_tokens":19000,"cache_read_input_tokens":4000,"cache_creation_input_tokens":2000,"output_tokens":1600},"modelUsage":{"helper":{"contextWindow":8000},"writer":{"contextWindow":200000}}}
+  ],
+  "codex": [
+    {"type":"thread.started","thread_id":"sample-thread"},
+    {"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":670000},"last_token_usage":{"input_tokens":89000,"cached_input_tokens":12000,"output_tokens":1000,"reasoning_output_tokens":600,"total_tokens":90000},"model_context_window":100000}}}
+  ],
+  "pi": [
+    {"type":"session","id":"example-session"},
+    {"type":"model_change","model":{"id":"draft","contextWindow":128000}},
+    {"type":"message_end","message":{"role":"assistant","model":"draft","usage":{"input":10000,"cacheRead":3000,"cacheWrite":2000,"output":1000,"totalTokens":16000}}}
+  ],
+  "acp": [{"method":"session/update","params":{"sessionId":"example-session","update":{"sessionUpdate":"usage_update","used":25000,"size":100000}}}]
+}

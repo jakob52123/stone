@@ -1,0 +1,55 @@
+/* prototype.html :root / Orca native-chat lane. Keep preview defaults out of the host. */
+:root:has(body.copyDev) {
+  color-scheme:light dark; --bg:oklch(99.2% 0 0); --fg:#18181b; --card:#fff;
+  --muted:#71717b; --line:#e4e4e7; --input:#d4d4d8; --accent:#f4f4f5;
+  --primary:oklch(.488 .217 264); --red:#e7000b; --warn:#9c5200;
+  --f6:color-mix(in srgb,var(--fg) 6%,transparent);
+}
+@media(prefers-color-scheme:dark) {
+  :root:has(body.copyDev) { --bg:#000; --fg:#f5f5f5; --card:#111; --muted:#a1a1a1;
+    --line:#ffffff14; --input:#ffffff1c; --accent:#ffffff0a;
+    --primary:oklch(.571 .21 264); --red:#fb414a; --warn:#ff9412; }
+}
+body.copyDev { margin:0; padding:24px 12px 16px; background:var(--bg); color:var(--fg);
+  font:13px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+.copyDev [role=alert]:not(.problem) { color:var(--red); max-width:736px; margin:auto; }
+.wbCopy.lane { width:100%; max-width:736px; margin-inline:auto; display:flex; flex-direction:column; gap:16px; overflow-wrap:anywhere; }
+.wbCopy * { box-sizing:border-box; min-width:0; }
+.wbCopy [hidden] { display:none!important; }
+.wbCopy :is(button,input,textarea,select) { font:inherit; color:inherit; background:none; border:0; outline:0; }
+.wbCopy button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 8px; min-height:28px; cursor:pointer; border-radius:8px; white-space:nowrap; font-weight:500; user-select:none; transition:background .12s,scale .12s; }
+.wbCopy button:hover { background:var(--f6); }
+.wbCopy button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.wbCopy button:active { scale:.97; }
+.wbCopy button:disabled { opacity:.55; cursor:default; }
+.wbCopy svg { display:block; flex:none; pointer-events:none; }
+.wbCopy p { margin:0; }
+.wbCopy .muted { color:var(--muted); }
+.wbCopy .warnText { color:var(--warn); }
+.wbCopy .row { display:flex; align-items:center; gap:8px; }
+.wbCopy .col { display:flex; flex-direction:column; min-height:0; }
+.wbCopy .grow { flex:1; min-height:0; }
+.wbCopy .cut { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wbCopy .primary { color:white; background:var(--primary); box-shadow:inset 0 1px #ffffff29; }
+.wbCopy .primary:hover { background:var(--primary); filter:brightness(1.12); }
+.wbCopy .outline { background:var(--accent); border:1px solid var(--input); }
+.wbCopy .field { border:1px solid var(--input); border-radius:8px; background:var(--accent); width:100%; height:30px; padding:4px 8px; }
+.wbCopy .field:focus { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 24%,transparent); }
+.wbCopy textarea.field { height:128px; min-height:70px; max-height:256px; resize:vertical; }
+.wbCopy select option { background:var(--card); }
+.wbCopy .answer { padding:2px 4px; color:color-mix(in srgb,var(--fg) 90%,transparent); }
+/* T3 TimelinePendingApprovalRow / WorkLog / FeedbackRequestCard / ComposerPromptLengthValidation / ComposerPendingApprovalActions */
+.wbCopy .platform { padding:2px; border-radius:6px; font-size:12px; line-height:16px; }
+.wbCopy .platformHead { width:100%; min-height:24px; padding:0; gap:6px; color:var(--muted); font-size:14px; font-weight:400; line-height:1.625; white-space:nowrap; text-align:left; }
+.wbCopy .platformHead>span:first-child { width:24px; display:grid; place-items:center; flex:none; }
+.wbCopy .platformHead>span:not(.grow) { flex-shrink:0; }
+.wbCopy .platformHead[aria-expanded=true]>svg { transform:rotate(90deg); }
+.wbCopy .platformBody { margin-left:30px; gap:4px; padding-bottom:4px; }
+.wbCopy .publishFields { margin:0; display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:12px; }
+.wbCopy .publishFields dt { color:var(--muted); }
+.wbCopy .publishFields dd { color:var(--fg); margin:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.wbCopy .publishFields img { flex:none; width:56px; height:32px; border-radius:6px; border:1px solid var(--line); object-fit:cover; }
+.wbCopy .problem { color:var(--red); }
+.wbCopy .platformActions { flex-wrap:wrap; row-gap:4px; }
+.wbCopy .platformActions button { padding:3px 9px; min-height:28px; white-space:normal; font-size:12px; }
+.wbCopy .platformActions button:disabled { pointer-events:none; }

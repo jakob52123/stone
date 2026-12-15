@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海湾来信 · 审片</title>
+<link rel="stylesheet" href="/mod-review.css">
+<style>body{margin:0;color-scheme:light dark}main{height:100dvh}output{position:fixed;left:50%;top:45px;transform:translateX(-50%);padding:8px 16px;border-radius:8px;background:Canvas;color:CanvasText;box-shadow:0 2px 14px #0003;font:14px/20px system-ui;white-space:pre-wrap;max-width:90vw}output:empty{display:none}</style></head>
+<!-- Orca MediaViewer / EditorViewToggle，T3 ThreadHandoffBanner / AlertDialog。仅挂载审片格。 -->
+<body><main data-project="bay"></main><output role="status"></output>
+<script type="module">
+import {mount} from '/mod-review.js';
+let timer;
+function toast(text) {
+  const out = document.querySelector('output');
+  out.textContent = text;
+  clearTimeout(timer);
+  timer = setTimeout(() => { out.textContent = ''; }, 4500);
+}
+async function api(method, path, body) {
+  // The preview serves only generated clips. The workbench signs the real stream.
+  if (path === '/api/resource-url') return {url: body.path};
+  const res = await fetch(path, {method, headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data = await res.json();
+  if (!res.ok) throw Error(data.error);
+  return data;
+}
+await mount(document.querySelector('main'), {api,toast,openSession:(_,text)=>toast(text)});
+</script></body></html>

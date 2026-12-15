@@ -1,0 +1,134 @@
+/* 令牌取自 prototype.html :root（T3 index.css 与 OpenBot FileList 视觉）。
+   工作台已有令牌优先；独立预览只用这里的同值后备令牌。 */
+.memo {
+  color-scheme: light dark;
+  --memo-bg: var(--bg, oklch(99.2% 0 0));
+  --memo-line: var(--line, #e4e4e7);
+  --memo-input: var(--input, #d4d4d8);
+  --memo-accent: var(--accent, #f4f4f5);
+  --memo-primary: var(--primary, oklch(.488 .217 264));
+  --memo-red: var(--red, #e7000b);
+  --memo-canvas: var(--canvas, #f5f5f6);
+  --memo-sheet: var(--sheet, #fff);
+  --memo-fg: var(--obtext, #141414);
+  --memo-muted: var(--sub, #6b6b70);
+  --memo-hair: var(--hair, #14141412);
+  --memo-glass: var(--glass, blur(12px) saturate(1.14));
+  --memo-dialog: var(--dialog, 0 24px 64px -24px #000a);
+  --memo-dialog-fg: var(--fg, #18181b);
+  --memo-dialog-muted: #71717b;
+  --memo-f6: var(--f6, color-mix(in srgb, #18181b 6%, transparent));
+  --memo-f10: var(--f10, color-mix(in srgb, #18181b 10%, transparent));
+  --memo-scroll: var(--scroll, #d9d9d9);
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: var(--memo-canvas);
+  color: var(--memo-fg);
+  font: 14px/20px -apple-system, BlinkMacSystemFont, 'Inter Variable', 'Segoe UI', system-ui, sans-serif;
+  container: memo / inline-size;
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  .memo {
+    --memo-bg: var(--bg, #000);
+    --memo-line: var(--line, #ffffff14);
+    --memo-input: var(--input, #ffffff1c);
+    --memo-accent: var(--accent, #ffffff0a);
+    --memo-primary: var(--primary, oklch(.571 .21 264));
+    --memo-red: var(--red, #fb414a);
+    --memo-canvas: var(--canvas, #1a1a1a);
+    --memo-sheet: var(--sheet, #212121);
+    --memo-fg: var(--obtext, #fff);
+    --memo-muted: var(--sub, #979797);
+    --memo-hair: var(--hair, rgb(255 255 255 / .035));
+    --memo-glass: var(--glass, blur(16px) saturate(1.08));
+    --memo-dialog: var(--dialog, inset 0 1px #ffffff0a, 0 24px 72px -20px #000e);
+    --memo-dialog-fg: var(--fg, #f5f5f5);
+    --memo-dialog-muted: #a1a1a1;
+    --memo-f6: var(--f6, rgb(245 245 245 / .06));
+    --memo-f10: var(--f10, rgb(245 245 245 / .10));
+    --memo-scroll: var(--scroll, #ffffff5c);
+  }
+}
+.memo *, .memo { box-sizing: border-box; min-width: 0; }
+.memo h2, .memo h3, .memo p { margin: 0; }
+.memo [hidden] { display: none !important; }
+.memo .row { display: flex; align-items: center; gap: 8px; }
+.memo .col { display: flex; flex-direction: column; min-height: 0; }
+.memo .grow { flex: 1; min-height: 0; }
+.memo .cut { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.memo .end { margin-left: auto; }
+.memo .scroll { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+.memo .muted, .memo small { color: var(--memo-muted); }
+.memo small { font-size: 12px; line-height: 16px; }
+.memo ::-webkit-scrollbar { width: 6px; height: 6px; }
+.memo ::-webkit-scrollbar-thumb { background: var(--memo-scroll); border-radius: 3px; }
+.memo button, .memo textarea { font: inherit; color: inherit; background: none; border: 0; outline: 0; }
+.memo button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 28px; padding: 0 8px; cursor: pointer; border-radius: 8px;
+  white-space: nowrap; font-weight: 500; user-select: none; transition: background .12s, scale .12s;
+}
+.memo button:hover { background: var(--memo-f6); }
+.memo button:focus-visible { outline: 2px solid var(--memo-primary); outline-offset: -2px; }
+.memo button:not(:disabled):active { scale: .97; }
+.memo button:disabled { opacity: .55; cursor: default; }
+.memo button.primary, .memo button.danger { color: white; background: var(--memo-primary); box-shadow: inset 0 1px #ffffff29; }
+.memo button.danger { background: var(--memo-red); }
+.memo button:is(.primary, .danger):enabled:hover { filter: brightness(1.12); }
+.memo button.outline { background: var(--memo-accent); border: 1px solid var(--memo-input); }
+
+/* OpenBot FileList 布局（原型 .memoList、.memoRow），独立实现。 */
+.memo .pageTitle { height: 38px; flex: none; padding: 0 42px 0 16px; font-weight: 500; }
+.memo .memoList { padding: 0 16px 24px; }
+.memo .memoList h3 { margin: 24px 8px 8px; color: var(--memo-muted); font-size: 13px; font-weight: 500; }
+.memo .memoRow { min-height: 56px; padding: 8px; border-bottom: 1px solid var(--memo-hair); gap: 12px; }
+.memo .memoRow:hover { background: var(--memo-sheet); }
+.memo .memoRow small { display: block; font-size: 13px; line-height: 18px; }
+.memo .memoRow time { color: var(--memo-muted); font-size: 13px; white-space: nowrap; }
+.memo .memoRow [data-testid=memory-delete]:enabled:hover { color: var(--memo-red); }
+.memo .memoStatus { margin: 24px 8px 8px; overflow-wrap: anywhere; }
+
+/* T3 Settings 编辑右栏与 .field。 */
+.memo .editZone { width: min(384px, 45%); background: var(--memo-bg); border-left: 1px solid var(--memo-line); padding: 16px; gap: 16px; overflow: auto; }
+.memo .editZone .pageTitle { display: block; line-height: 38px; }
+.memo .editZone small { overflow-wrap: anywhere; }
+.memo textarea.field {
+  flex: none; width: 100%; height: 256px; min-height: 70px; max-height: 256px;
+  padding: 4px 8px; background: var(--memo-accent); border: 1px solid var(--memo-input); border-radius: 8px; resize: none;
+}
+.memo textarea.field:focus { border-color: var(--memo-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--memo-primary) 24%, transparent); }
+.memo textarea.field[readonly] { color: var(--memo-muted); cursor: default; }
+
+/* T3 ui/Dialog，使用原生模态顶层。 */
+.memo .dialog::backdrop { background: color-mix(in srgb, var(--memo-bg) 64%, transparent); backdrop-filter: blur(4px); }
+.memo .dialog {
+  position: fixed; inset: 0; margin: auto; padding: 0; width: min(512px, 95vw); max-height: 90vh;
+  color: var(--memo-dialog-fg); overflow: hidden; border-radius: 16px; border: 1px solid var(--memo-f10);
+  background: color-mix(in srgb, var(--memo-bg) 80%, transparent);
+  backdrop-filter: var(--memo-glass); box-shadow: var(--memo-dialog);
+}
+.memo .dialog[open] { display: flex; flex-direction: column; animation: wb-memory-show .2s; }
+@keyframes wb-memory-show { from { opacity: 0; transform: scale(.98); } }
+.memo .memoClose { pointer-events: auto; position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; padding: 4px; color: var(--memo-dialog-muted); }
+.memo .dialog [data-testid=confirm-cancel]:active { scale: none; }
+.memo .dialog label.row { display: flex; }
+.memo .dialog .muted { color: var(--memo-dialog-muted); }
+.memo .dialogBody { padding: 24px; display: grid; gap: 16px; overflow: auto; font-size: 14px; overflow-wrap: anywhere; }
+.memo .dialog h2 { font-size: 20px; font-weight: 600; line-height: 28px; }
+.memo .dialogFoot { padding: 16px 24px; border-top: 1px solid var(--memo-line); justify-content: end; background: var(--memo-accent); }
+.memo .dialogFoot button { height: 32px; padding: 0 11px; font-size: 14px; }
+
+@container memo (max-width: 540px) {
+  .memo .memoRow { gap: 4px; }
+  .memo .memoList { padding-inline: 8px; }
+  .memo .editZone { padding-inline: 10px; }
+  .memo .editZone .pageTitle { padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memo button { transition: none; }
+  .memo .dialog[open] { animation: none; }
+}

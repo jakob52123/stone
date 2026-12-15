@@ -1,0 +1,81 @@
+/* T3 ComposerBanner.Surface, ComposerCommandMenu, ui/checkbox, ContextChip.
+   Keep prototype tokens local: importing the module must not recolor the shell. */
+:where(.wb-skills,.wb-skill-dock,.wb-skill-lane) {
+  --fg:#18181b; --card:#fff; --muted:#71717b; --line:#e4e4e7; --input:#d4d4d8;
+  --primary:oklch(.488 .217 264); --edge:#00000014; --glass:blur(12px) saturate(1.14);
+  --lift:0 1px 2px #0000000d; --shadow:0 16px 40px -18px #0009; --context-chip-skill:#7f22fe;
+  --f6:color-mix(in srgb,var(--fg) 6%,transparent); --f10:color-mix(in srgb,var(--fg) 10%,transparent);
+  --surface:color-mix(in srgb,var(--card) 80%,transparent);
+  color:var(--fg); font:13px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+@media(prefers-color-scheme:dark){:where(.wb-skills,.wb-skill-dock,.wb-skill-lane) {
+  --fg:#f5f5f5; --card:#111; --muted:#a1a1a1; --line:#ffffff14; --input:#ffffff1c;
+  --primary:oklch(.571 .21 264); --edge:#ffffff0d; --glass:blur(16px) saturate(1.08);
+  --lift:inset 0 1px #ffffff08; --shadow:0 14px 32px -18px rgb(0 0 0/.75); --context-chip-skill:#c4b4ff;
+}}
+.wb-skills, .wb-skills *, .wb-skill-dock, .wb-skill-dock * { box-sizing:border-box; min-width:0; }
+.wb-skills button,.wb-skills input,.wb-skill-dock :is(button,textarea) { font:inherit; color:inherit; border:0; outline:0; background:none; }
+.wb-skills button,.wb-skill-dock .send { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 8px; min-height:28px; cursor:pointer; border-radius:8px; white-space:nowrap; font-weight:500; user-select:none; }
+.wb-skills button:not(.skillRow):hover { background:var(--f6); }
+.wb-skills button:focus-visible,.wb-skill-dock .send:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.wb-skills button:disabled,.wb-skill-dock .send:disabled { opacity:.55; cursor:default; }
+.wb-skills svg { display:block; flex:none; pointer-events:none; }
+.wb-skills .cut { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.wb-skills .row { display:flex; align-items:center; gap:8px; }
+.wb-skills.banner,.wb-skill-dock .compose { background:var(--surface); backdrop-filter:var(--glass); border:1px solid var(--edge); box-shadow:var(--lift); border-radius:16px; }
+.wb-skills.banner { width:100%; position:relative; z-index:1; border-radius:16px 16px 0 0; margin-bottom:-17px; padding-bottom:17px; overflow:auto; max-height:calc(100vh - 208px); box-shadow:var(--shadow); font-size:12px; line-height:16px; }
+:is(.dock,.wb-skill-dock):has(> .wb-skills.banner) { position:relative; z-index:5; }
+:is(.dock,.wb-skill-dock) > .wb-skills.banner { position:absolute; left:0; right:0; bottom:calc(100% - 17px); margin-bottom:0; }
+.wb-skills.banner + *,.wb-skill-dock .compose { position:relative; z-index:2; }
+.wb-skills .bannerSearch { padding:8px 12px; border-bottom:1px solid var(--line); color:var(--muted); }
+.wb-skills .bannerSearch input { height:26px; flex:1; color:var(--fg); }
+.wb-skills input::placeholder,.wb-skill-dock textarea::placeholder { color:var(--muted); }
+.wb-skills .skillList { max-height:288px; overflow:auto; padding:4px; }
+.wb-skills .skillRow { justify-content:flex-start; width:100%; padding:6px 8px; gap:6px; border-radius:6px; font-weight:400; min-height:32px; }
+.wb-skills .skillRow.active { background:var(--f6); }
+.wb-skills .skillRow:focus-visible { outline:none; background:var(--f10); }
+.wb-skills .skillRow>svg,.wb-skills small { color:var(--muted); }
+.wb-skills small { font-size:12px; line-height:16px; }
+.wb-skills .tick { display:grid; place-items:center; width:16px; height:16px; border-radius:4px; border:1px solid var(--input); flex:none; }
+.wb-skills .tick svg { visibility:hidden; }
+.wb-skills [aria-checked=true] .tick { background:var(--primary); border-color:var(--primary); color:white; }
+.wb-skills [aria-checked=true] .tick svg { visibility:visible; }
+.wb-skills .skillName { max-width:45%; font-weight:500; flex-shrink:0; }
+.wb-skills .cost { margin-left:auto; }
+.wb-skills .badge { font-size:12px; height:18px; padding:0 5px; gap:4px; background:var(--f6); border-radius:4px; flex:none; }
+.wb-skills .skillFooter { padding:8px 12px; border-top:1px solid var(--line); flex-wrap:wrap; gap:4px; }
+.wb-skills .skillFooter>span { color:var(--muted); margin-left:8px; }
+.wb-skills.empty :is(.bannerSearch,.skillList),.wb-skills.empty .skillFooter>:not([data-testid=skill-add]) { display:none; }
+.wb-skills.empty .skillFooter { border-top:0; }
+.wb-skills .skillFooter button { font-size:12px; min-height:24px; height:24px; padding:0 6px; }
+.wb-skills [data-testid=skill-reuse] { margin-left:auto; }
+.wb-skills .skillFooter .primary,.wb-skill-dock .send { color:white; background:var(--primary); box-shadow:inset 0 1px #ffffff29; }
+.wb-skills .skillFooter .primary:hover { background:var(--primary); filter:brightness(1.12); }
+.wb-skills.skillChip { max-width:100%; display:inline-flex; align-items:center; color:var(--context-chip-skill); font-size:14px; line-height:1.4; font-weight:500; gap:.2em; padding:0 .2em; border-radius:4px; background:color-mix(in srgb,var(--context-chip-skill) 10%,transparent); }
+.wb-skills.skillChip button { width:16px; height:16px; min-height:16px; padding:0; color:inherit; }
+@container pane (max-width:560px){
+  .wb-skills .skillRow { display:grid; grid-template-columns:16px 16px minmax(0,1fr) auto auto; gap:2px 6px; text-align:left; }
+  .wb-skills .tick,.wb-skills .skillRow>svg { grid-row:1/3; }
+  .wb-skills .skillName { max-width:100%; }
+  .wb-skills .badge { grid-column:5; grid-row:2; }
+  .wb-skills .cost { grid-column:5; grid-row:1; text-align:right; }
+  .wb-skills .skillFooter>span { flex:1 0 100%; order:-1; margin-left:6px; }
+}
+@container pane (max-width:340px){
+  .wb-skills .skillRow { padding:5px 4px; gap:2px 4px; }
+  .wb-skills .skillRow>svg { grid-row:1; grid-column:2; }
+  .wb-skills .badge { font-size:10px; gap:2px; padding:0 2px; }
+  .wb-skills .skillFooter { padding:6px; }
+}
+@container pane (max-width:210px){
+  .wb-skills .skillRow { display:flex; flex-wrap:wrap; }
+  .wb-skills .skillName { flex:auto; max-width:100%; }
+}
+.wb-skill-dock { width:100%; max-width:736px; margin:0 auto 8px; position:relative; }
+.wb-skill-dock .editor { padding:16px 16px 8px; display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; max-height:232px; overflow:auto; }
+.wb-skill-dock .prompt { font-size:14px; line-height:1.625; flex:1 1 140px; padding:0; min-height:54px; max-height:208px; resize:none; }
+.wb-skill-dock .controls { display:flex; justify-content:flex-end; padding:0 8px 8px; }
+.wb-skill-dock .send { min-height:32px; width:32px; height:32px; border-radius:50%; padding:0; }
+.wb-skill-dock .send:disabled { opacity:1; background:color-mix(in srgb,var(--fg) 12%,transparent); color:var(--muted); box-shadow:none; }
+.wb-skill-lane { max-width:736px; width:100%; margin:0 auto; color:var(--muted); font-size:12px; }

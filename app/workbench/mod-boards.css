@@ -1,0 +1,53 @@
+/* Theme, controls, .dialog, .pop, .option and .field: prototype :root / T3, shared in workbench.css. */
+.wbBoards { --ok:#187a41; background:var(--bg); width:100%; overflow:hidden; }
+@media(prefers-color-scheme:dark){.wbBoards { --ok:#31cf76; }}
+/* Orca EditorPanelHeader / markdown-preview, T3 MarkdownTable */
+.wbBoards .docHead { min-height:32px; padding:3px 14px; border-bottom:1px solid color-mix(in srgb,var(--line) 72%,transparent); gap:8px; flex:none; flex-wrap:wrap; position:relative; }
+.wbBoards .version { flex:none; cursor:pointer; }
+.wbBoards .icon { border-radius:6px; }
+.wbBoards .docScroll { padding:24px 32px; font-size:14px; line-height:1.7; }
+.wbBoards .tableScroll { overflow-x:auto; scroll-padding:1.5rem; mask-image:linear-gradient(to right,transparent,black var(--left,0px),black calc(100% - var(--right,0px)),transparent); }
+.wbBoards table { margin:0; width:100%; border-collapse:collapse; font-size:.95em; line-height:1.7; }
+.wbBoards th,.wbBoards td { padding:8px 14px; border:1px solid var(--line); text-align:left; }
+.wbBoards th { font-weight:600; font-size:.85em; letter-spacing:.03em; white-space:nowrap; background:color-mix(in srgb,var(--fg) 4%,transparent); }
+.wbBoards td:nth-child(2) { min-width:8em; }
+.wbBoards td:is(:nth-child(2),:nth-child(3)),.wbBoards .raw { white-space:pre-wrap; overflow-wrap:anywhere; }
+.wbBoards td:nth-child(4),.wbBoards .shotRef { white-space:nowrap; }
+.wbBoards tr:nth-child(even) td { background:color-mix(in srgb,var(--fg) 2%,transparent); }
+@media(prefers-color-scheme:dark){
+  .wbBoards :is(th,td) { border-color:color-mix(in srgb,var(--fg) 8%,var(--line)); }
+  .wbBoards th { background:var(--f6); }
+}
+.wbBoards tbody tr { cursor:pointer; }
+.wbBoards tbody tr:hover { background:var(--f6); }
+.wbBoards :is(tr,select):focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.wbBoards .shotRef + .shotRef { margin-top:6px; }
+.wbBoards .shotRef img { width:56px; height:56px; object-fit:cover; flex:none; border-radius:6px; border:1px solid var(--line); }
+.wbBoards .compareOpen { gap:4px; min-height:24px; padding:0 8px; border-radius:6px; font-size:12px; }
+.wbBoards .docHead .pop { position:absolute; top:100%; right:8px; width:275px; }
+.wbBoards .option:first-of-type { border-top:none; }
+.wbBoards .option[data-action=md] { border-top:1px solid var(--line); }
+/* Orca ExternalFileChangeCompareDialog / ImageDiffViewer */
+.wbBoards .dialog.compare { height:80vh; width:90vw; max-width:1024px; background:var(--card); }
+.wbBoards .compare header { padding:16px; border-bottom:1px solid var(--line); }
+.wbBoards .compare footer { padding:16px; border-top:1px solid var(--line); flex-wrap:wrap; }
+.wbBoards .compare footer button { min-height:32px; border-radius:6px; padding:0 12px; font-size:14px; }
+.wbBoards .compareGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:12px; }
+.wbBoards .comparison { border-radius:6px; background:var(--f6); font-size:12px; padding:0 12px 8px; }
+.wbBoards .comparison strong { display:block; padding:8px 0; font-weight:500; }
+.wbBoards .comparison .pic,.wbBoards .comparison .noPic { height:120px; display:flex; align-items:center; justify-content:center; border-radius:6px; background:var(--f6); overflow:hidden; }
+.wbBoards .comparison .pic img { width:auto; max-width:100%; height:120px; object-fit:contain; }
+.wbBoards .comparison p { min-height:20px; overflow-wrap:anywhere; white-space:pre-wrap; }
+/* Orca NativeChatDiffCard / NativeChatDiffView */
+.wbBoards .shotDiff { margin:4px 0 16px; }
+.wbBoards .shotDiff summary { list-style:none; display:flex; align-items:center; cursor:pointer; gap:8px; min-height:26px; border-radius:6px; font-size:14px; flex-wrap:wrap; }
+.wbBoards .shotDiff summary:hover { background:color-mix(in srgb,var(--fg) 4%,transparent); }
+.wbBoards .shotDiff summary svg { color:var(--muted); }
+.wbBoards .shotDiff[open] summary svg:last-child { transform:rotate(90deg); }
+.wbBoards .diffLines { margin:4px 0 0 24px; padding:4px 0; overflow:auto; max-height:288px; border:1px solid var(--line); border-radius:8px; background:var(--card); font-size:13px; line-height:1.625; }
+.wbBoards .diffLines div { white-space:pre-wrap; overflow-wrap:anywhere; padding:0 8px; background:color-mix(in srgb,var(--tone) 12%,transparent); }
+.wbBoards .diffLines .before { --tone:var(--red); }
+.wbBoards .diffLines .after { --tone:var(--ok); }
+.wbBoards .dialog textarea.field { height:76px; resize:vertical; }
+.wbBoards .dialogFoot { flex-wrap:wrap; }
+.wbBoards [role=alert] { color:var(--red); overflow-wrap:anywhere; }

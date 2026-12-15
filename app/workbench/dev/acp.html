@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent 设置 · 模块预览</title>
+<link rel="stylesheet" href="/mod-acp.css"><style>
+/* 原型 :root / .dialog / 关闭按钮；宿主仅用于预览。 */
+:root{color-scheme:light dark;--bg:oklch(99.2% 0 0);--side:#fafafa;--fg:#18181b;--muted:#71717b;--warn:#9c5200;--accent:#f4f4f5;--f10:color-mix(in srgb,var(--fg) 10%,transparent);--dialog:0 24px 64px -24px #000a;--glass:blur(12px) saturate(1.14)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--side:#000;--fg:#f5f5f5;--muted:#a1a1a1;--warn:#ff9412;--accent:#ffffff0a;--dialog:inset 0 1px #ffffff0a,0 24px 72px -20px #000e;--glass:blur(16px) saturate(1.08)}}
+*{box-sizing:border-box}body{background:var(--side);color:var(--fg);font:13px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.dialog{padding:0;position:fixed;width:min(512px,95vw);max-height:90vh;overflow:auto;border-radius:16px;border:1px solid var(--f10);color:var(--fg);background:color-mix(in srgb,var(--bg) 80%,transparent);backdrop-filter:var(--glass);box-shadow:var(--dialog)}
+.dialog::backdrop{background:color-mix(in srgb,var(--bg) 64%,transparent);backdrop-filter:blur(4px)}button{cursor:pointer;font:inherit;color:inherit;border:0;border-radius:6px;background:transparent}button:hover{background:var(--accent)}.icon{position:absolute;right:8px;top:8px;width:24px;height:24px;color:var(--muted);display:grid;place-items:center}
+</style><body>
+<!-- 抄原型 agentSettings() 的 T3 SettingsSection / SettingsRow；仅预览壳负责开关 dialog。 -->
+<button id="settings">设置</button><dialog class="dialog" aria-label="设置"><button class="icon" aria-label="关闭"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m18 6-12 12M6 6l12 12"/></svg></button><div id="app"></div></dialog>
+<script type="module">
+import {mount} from '/mod-acp.js';
+const dialog=document.querySelector('dialog'), app=document.querySelector('#app');
+const ctx={api:async(method,url)=>{const res=await fetch(url,{method});if(!res.ok)throw Error(String(res.status));return res.json();}};
+function show(){dialog.showModal();mount(app,ctx)}
+document.querySelector('#settings').onclick=show;document.querySelector('.icon').onclick=()=>dialog.close();show();
+</script></body></html>

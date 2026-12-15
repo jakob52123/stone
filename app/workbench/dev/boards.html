@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>渡口 · 分镜</title>
+<link rel="stylesheet" href="/wb/workbench.css"><link rel="stylesheet" href="/wb/mod-boards.css">
+</head><body>
+<!-- Orca EditorPanelHeader, ExternalFileChangeCompareDialog, NativeChatDiffCard；T3 MarkdownTable / toast -->
+<main id="module" class="col grow" data-project-id="ferry" data-title="渡口"></main>
+<div id="toast" role="status" hidden></div>
+<script type="module">
+import { mount } from '/wb/mod-boards.js';
+const theme = new URLSearchParams(location.search).get('theme');
+if (['dark','light'].includes(theme)) {
+  for (const sheet of document.styleSheets) for (const rule of sheet.cssRules) {
+    if (rule instanceof CSSMediaRule && rule.conditionText.includes('prefers-color-scheme')) rule.media.mediaText = rule.conditionText.includes(theme) ? 'all' : 'not all';
+  }
+  document.documentElement.style.colorScheme = theme;
+}
+const notice = document.querySelector('#toast');
+let timer;
+function toast(text) {
+  clearTimeout(timer); notice.hidden = false; notice.textContent = text;
+  timer = setTimeout(() => { notice.hidden = true; },3000);
+}
+async function api(method, path, body) {
+  const response = await fetch(path, { method, credentials:'omit', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error);
+  return data;
+}
+await mount(document.querySelector('main'), { api, toast, onSkillPick({shotNo}) {
+  toast(`${shotNo ? `只重做第 ${shotNo} 镜` : '重新生成整版'}：需先选择本轮 Skill。预览不调用模型。`);
+} }).catch(e => toast(e.message));
+</script></body></html>

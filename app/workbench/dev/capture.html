@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN" class="capture-dev">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收素材</title>
+<link rel="stylesheet" href="/mod-capture.css">
+<!-- prototype.html 写稿窗格：Orca native-chat 消息列、T3 输入框和消息内图片、OpenBot 素材署名 -->
+<main></main>
+<script type="module">
+  import { mount } from '/mod-capture.js';
+  const params = new URL(location.href).searchParams;
+  document.documentElement.dataset.theme = params.get('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light');
+  function toast(text) {
+    const row = document.createElement('div'); row.className = 'answer'; row.textContent = text;
+    document.querySelector('.lane').append(row);
+  }
+  mount(document.querySelector('main'), {
+    project: params.has('inbox') ? null : { id: 'film', name: '山行短片' }, toast,
+    openExternal: url => toast('离线预览不访问外站：' + url), pick: () => 'sample',
+    async api(method, path, body) {
+      const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await r.json(); if (!r.ok) throw Error(data.error); return data;
+    }
+  });
+  const input = document.querySelector('textarea');
+  input.value = 'https://photo.example/gallery'; input.dispatchEvent(new Event('input'));
+</script>
+</html>

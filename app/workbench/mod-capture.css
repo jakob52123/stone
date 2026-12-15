@@ -1,0 +1,55 @@
+/* prototype.html :root and Orca native-chat / T3 TimelineUserMessageRow, ComposerSurface.
+   The host supplies its own theme; only the standalone fixture needs :root defaults. */
+:root.capture-dev {
+  color-scheme:light; --bg:oklch(99.2% 0 0); --fg:#18181b; --card:#fff; --muted:#71717b;
+  --line:#e4e4e7; --primary:oklch(.488 .217 264); --message:#ebebed; --blue:#3080ff;
+  --edge:#00000014; --lift:0 1px 2px #0000000d; --glass:blur(12px) saturate(1.14);
+  --f6:color-mix(in srgb,var(--fg) 6%,transparent); --surface:color-mix(in srgb,var(--card) 80%,transparent);
+}
+:root.capture-dev[data-theme=dark] {
+  color-scheme:dark; --bg:#000; --fg:#f5f5f5; --card:#111; --muted:#a1a1a1; --line:#ffffff14;
+  --primary:oklch(.571 .21 264); --message:#1e1e1e; --blue:#54a2ff; --edge:#ffffff0d;
+  --lift:inset 0 1px #ffffff08; --glass:blur(16px) saturate(1.08);
+}
+.capture-dev body { margin:0; background:var(--bg); }
+.capture-dev main { height:100dvh; display:flex; }
+.wb-capture { display:flex; flex-direction:column; flex:1; min-height:0; min-width:0; color:var(--fg);
+  font:13px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; --pad:12px; }
+.wb-capture * { box-sizing:border-box; min-width:0; }
+.wb-capture :is(button,textarea) { font:inherit; color:inherit; background:none; border:0; outline:0; }
+.wb-capture button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0; cursor:pointer; border-radius:8px; font-weight:500; white-space:normal; }
+.wb-capture button:hover { background:var(--f6); }
+.wb-capture button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.wb-capture button:disabled { cursor:default; }
+.wb-capture small { color:var(--muted); font-weight:400; font-size:12px; line-height:16px; display:block; }
+.wb-capture .row { display:flex; align-items:center; }
+.wb-capture .timeline { padding:24px var(--pad) 16px; overflow:auto; flex:1; min-height:0; overflow-anchor:none; }
+.wb-capture .lane { width:100%; max-width:736px; margin-inline:auto; display:flex; flex-direction:column; gap:16px; overflow-wrap:anywhere; }
+.wb-capture .mine { align-self:end; border-radius:16px; background:var(--message); padding:12px; max-width:80%; white-space:pre-wrap; }
+.wb-capture .source { display:inline; color:var(--blue); min-height:0; font-weight:400; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+.wb-capture .answer { padding:2px 4px; color:color-mix(in srgb,var(--fg) 90%,transparent); white-space:pre-wrap; }
+.wb-capture .images { align-items:stretch; gap:8px; padding:0 4px; flex-wrap:wrap; }
+.wb-capture .images button { flex:1 1 140px; max-width:320px; padding:0; overflow:hidden; flex-direction:column; align-items:start; justify-content:start; gap:4px; text-align:left; overflow-wrap:anywhere; }
+.wb-capture .images canvas { width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; border-radius:8px; }
+.wb-capture .saved { padding:8px; gap:12px; border:1px solid var(--line); border-radius:12px; width:fit-content; max-width:100%; flex-wrap:wrap; }
+.wb-capture .saved>div { flex:1 1 auto; max-width:100%; }
+.wb-capture .saved img { width:112px; max-width:100%; border-radius:6px; }
+.wb-capture .zoom { min-height:0; cursor:zoom-in; overflow:hidden; }
+.wb-capture dialog.lightbox { padding:0; border:none; background:none; cursor:zoom-out; max-width:92vw; max-height:92vh; border-radius:8px; }
+.wb-capture dialog.lightbox:not([open]) { display:none; }
+.wb-capture .lightbox::backdrop { background:#0009; }
+.wb-capture .lightbox img { display:block; width:auto; max-width:92vw; max-height:80vh; object-fit:contain; }
+.wb-capture .dock { flex:none; width:calc(100% - 2 * var(--pad)); max-width:736px; margin:0 auto 8px; position:relative; }
+.wb-capture .compose { background:var(--surface); backdrop-filter:var(--glass); border:1px solid var(--edge); box-shadow:var(--lift); border-radius:16px; }
+.wb-capture .compose.over { border-color:var(--primary); }
+.wb-capture .editor { padding:16px 16px 8px; display:flex; max-height:232px; overflow:auto; }
+.wb-capture .prompt { font-size:14px; line-height:1.625; flex:1; padding:0; min-height:54px; max-height:208px; resize:none; field-sizing:content; }
+.wb-capture .prompt::placeholder { color:var(--muted); }
+.wb-capture .controls { justify-content:space-between; padding:0 8px 8px; }
+.wb-capture .icon { width:28px; height:28px; color:var(--muted); }
+.wb-capture .send { width:32px; height:32px; border-radius:50%; background:var(--primary); color:white; }
+.wb-capture .send:not(:disabled):hover { scale:1.05; background:var(--primary); }
+.wb-capture .send:disabled { opacity:1; background:color-mix(in srgb,var(--fg) 12%,transparent); color:var(--muted); box-shadow:none; }
+.wb-capture .workspace { font-size:11px; line-height:16px; color:var(--muted); padding:8px 8px 0; gap:6px; white-space:nowrap; }
+.wb-capture .workspace span { overflow:hidden; text-overflow:ellipsis; }

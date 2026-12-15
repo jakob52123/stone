@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>最近作品 · 交接预览</title>
+  <link rel="stylesheet" href="/workbench.css">
+  <link rel="stylesheet" href="/mod-works.css">
+  <style>
+    body { overflow:auto; background:var(--bg); padding:24px 12px; }
+    main { width:min(100%,536px); margin:auto; }
+  </style>
+</head>
+<body>
+  <!-- Orca NativeChatPickerParts / T3 HandoffRequestCard，单格预览 -->
+  <main></main><div id="toast" role="status" hidden></div>
+  <script type="module">
+    import { mount } from '/mod-works.js';
+    import { say } from '/ui.js';
+    const el = document.querySelector('main');
+    let cleanup;
+    async function api(method, url, body) {
+      const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const value = await res.json();
+      if (!res.ok) throw Error(value.error);
+      return value;
+    }
+    const ctx = { api, toast: say, async openSession(projectId, prefill) {
+      // 模拟从这格已有的选中附件切到另一个 Agent。只预填，不启动 Agent。
+      if (prefill.resume) {
+        const work = await api('GET', '/api/wb/works/state?projectId=' + encodeURIComponent(projectId));
+        cleanup();
+        cleanup = await mount(el, { ...ctx, handoff: { projectId, fromAgent: 'gemini', toAgent: 'codex',
+          selectedRefs: [work.coverRef], scope: '只改第 3 镜，其余 3 镜只读' } });
+      } else {
+        window.previewPrefill = prefill;
+      }
+    } };
+    cleanup = await mount(el, ctx);
+  </script>
+</body>
+</html>

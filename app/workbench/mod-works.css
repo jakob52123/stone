@@ -1,0 +1,31 @@
+/* workbench.css supplies the prototype :root (light/dark), typography and T3 controls. */
+.wb-works { width:100%; max-width:736px; margin-inline:auto; overflow-wrap:anywhere; }
+.wb-works[inert] { cursor:progress; }
+/* Orca NativeChatPickerParts, AiVaultSessionRow */
+.wb-works .banner.workList { position:static; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:8px; box-shadow:var(--shadow); max-height:min(480px,80vh); }
+.wb-works .workList h3 { font-size:11px; padding:6px 8px; color:var(--muted); }
+.wb-works .workChoice { padding:8px 12px; gap:8px; border-radius:6px; width:100%; font-weight:400; text-align:left; color:var(--muted); font-size:12px; line-height:16px; }
+.wb-works .workChoice[aria-selected=true] { background:var(--f10); }
+@media(prefers-color-scheme:dark){.wb-works .workChoice[aria-selected=true] { background:color-mix(in srgb,var(--fg) 12%,transparent); }}
+.wb-works .workChoice img { width:56px; height:56px; border-radius:6px; object-fit:cover; flex:none; }
+.wb-works .workChoice strong { font-weight:500; font-size:13px; line-height:20px; color:var(--fg); }
+.wb-works .workChoice time { align-self:end; flex:none; }
+/* T3 FeedbackRequestCard, HandoffRequestCard */
+.wb-works .handoff { display:flex; flex-direction:column; gap:12px; border:1px solid var(--line); border-radius:12px; background:var(--card); padding:16px; outline:none; }
+.wb-works .handoff h3 { gap:6px; font-weight:500; margin-bottom:4px; }
+.wb-works .handoff footer { justify-content:flex-end; flex-wrap:wrap; }
+.wb-works .handoff footer button { font-size:14px; padding:0 12px; min-height:32px; border-radius:6px; }
+.wb-works .handoffList { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; font-size:14px; margin:0; }
+.wb-works .handoffList>div { display:contents; }
+.wb-works .handoffList dt { color:var(--muted); }
+.wb-works .handoffList dd { margin:0; color:var(--fg); overflow-wrap:anywhere; display:flex; gap:4px; align-items:start; }
+.wb-works .handoffList dd .icon { margin:-2px 0 -2px auto; }
+.wb-works summary { cursor:pointer; }
+.wb-works .draftText { white-space:pre-wrap; max-height:30vh; overflow:auto; }
+.wb-works .activity .handoffList { padding:8px 0 4px 20px; }
+/* Prototype taskNotice, detached from the composer. */
+.wb-works .notice { display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:4px; padding:5px 4px; border-radius:16px; border:1px solid color-mix(in srgb,var(--yellow) 28%,transparent); background:color-mix(in srgb,var(--yellow) 8%,var(--surface)); font-size:12px; line-height:24px; }
+.wb-works .notice svg { color:var(--yellow); justify-self:center; }
+.wb-works .notice strong { font-weight:500; }
+.wb-works .taskActions { display:flex; gap:4px; align-items:center; flex-wrap:wrap; }
+.wb-works .taskActions button { padding:3px 7px; min-height:24px; font-size:12px; }

@@ -1,0 +1,13 @@
+/* Scoped equivalent of prototype.html .dialogBody / .row / .end / .warnText. */
+.wb-acp.dialogBody {padding:24px;display:grid;gap:16px;overflow:auto;color:var(--fg);font:14px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif}
+.wb-acp h2,.wb-acp h3,.wb-acp p {margin:0}
+.wb-acp h2 {font-size:20px;line-height:28px;font-weight:600}
+.wb-acp h3 {font-size:14px;font-weight:600}
+.wb-acp small,.wb-acp .small {font-size:12px;line-height:16px}
+.wb-acp .row {display:flex;align-items:center;gap:8px}
+.wb-acp .capability {font-size:13px;padding-top:4px}
+.wb-acp [aria-disabled=true] {opacity:.5}
+.wb-acp .end {margin-left:auto}
+.wb-acp .muted {color:var(--muted)}
+.wb-acp .warnText {color:var(--warn,#9c5200)}
+@media(prefers-color-scheme:dark){.wb-acp .warnText {color:var(--warn,#ff9412)}}

@@ -1,0 +1,30 @@
+/* prototype.html §3.4 / Orca NativeChatContextUsageRing. workbench.css already
+   provides :root themes, .icon, .pop.context, .track, .breakdown and .estimate. */
+.wb-usage-slot { display:contents; }
+.icon.ring.wb-usage { width:28px; height:28px; color:var(--muted); }
+.icon.ring.wb-usage:hover { color:var(--fg); }
+.icon.ring.wb-usage[data-level=high] { color:var(--red); }
+.icon.ring.wb-usage svg { transform:rotate(-90deg); }
+@media (pointer:coarse) {
+  .icon.ring.wb-usage { width:44px; height:44px; }
+}
+.pop.context.wb-usage { width:288px; }
+.wb-usage .track:last-child { margin-bottom:0; }
+.wb-usage .end { flex:none; }
+.wb-usage .deferred { border-top:1px solid var(--line); padding-top:12px; margin-top:12px; font-size:11px; }
+.wb-usage .deferred .breakdown { margin-top:8px; }
+
+/* T3 composer samples inside Orca's split panes; no simulated send controls. */
+.wb-usage-demo { display:grid; grid-template-columns:1.5fr 1fr 1fr 1fr; height:100%; overflow:auto; background:var(--bg); }
+.wb-usage-demo .pane { display:flex; flex-direction:column; justify-content:end; padding:12px; min-height:340px; }
+.wb-usage-demo .pane + .pane { border-left:1px solid var(--split); }
+.wb-usage-demo .controls { min-height:40px; }
+.wb-usage-demo .picker { display:inline-flex; align-items:center; padding:0 8px; }
+@media (max-width:960px) {
+  .wb-usage-demo { grid-template-columns:repeat(2,1fr); }
+  .wb-usage-demo .pane:nth-child(odd) { border-left:0; }
+}
+@media (max-width:520px) {
+  .wb-usage-demo { grid-template-columns:1fr; }
+  .wb-usage-demo .pane + .pane { border-left:0; }
+}

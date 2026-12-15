@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Skill 装配</title>
+<link rel="stylesheet" href="/mod-skills.css"><style>
+:root { color-scheme:light dark; --bg:oklch(99.2% 0 0); --fg:#18181b; --line:#e4e4e7; --muted:#71717b; --side:#fafafa; }
+@media(prefers-color-scheme:dark){:root { --bg:#000; --fg:#f5f5f5; --line:#ffffff14; --muted:#a1a1a1; --side:#000; }}
+* { box-sizing:border-box; } body { margin:0; color:var(--fg); background:var(--bg); font:13px/20px -apple-system,BlinkMacSystemFont,system-ui,sans-serif; }
+main { display:flex; height:100dvh; } section[data-testid=pane] { flex:1; min-width:0; display:flex; flex-direction:column; border-right:1px solid var(--line); }
+header { height:36px; display:flex; align-items:center; padding:0 12px; background:var(--side); border-bottom:1px solid var(--line); }
+.module { flex:1; min-height:0; padding:0 clamp(8px,2vw,32px); display:flex; flex-direction:column; justify-content:flex-end; }
+.wb-skill-lane { overflow:auto; padding-bottom:12px; } footer { font-size:11px; color:var(--muted); max-width:736px; width:100%; margin:0 auto; padding:0 16px 8px; }
+@media(max-width:760px){section[data-testid=pane]:last-child { display:none; }}
+</style></head><body>
+<!-- 抄 Orca 并排会话格、36px 标签条及输入框下的项目名；输入框与 Skill 横幅照 T3。 -->
+<main><section data-testid="pane" data-pane="draft"><header>第 3 条 · 写稿</header><div class="module"></div><footer>短片习作</footer></section>
+<section data-testid="pane" data-pane="board"><header>第 3 条 · 分镜</header><div class="module"></div><footer>短片习作</footer></section></main>
+<script type="module">
+import { mount } from '/mod-skills.js';
+async function api(method,path,body) {
+  const r = await fetch(path,{ method, ...(body === undefined ? {} : {headers:{'content-type':'application/json'}, body:JSON.stringify(body)}) });
+  const json = await r.json(); if (!r.ok) throw Error(json.error); return json;
+}
+for (const pane of document.querySelectorAll('[data-pane]')) {
+  const el = pane.querySelector('.module');
+  const activity = text => { const line = document.createElement('div'); line.dataset.testid='activity-row'; line.textContent=text; el.querySelector('.wb-skill-lane').append(line); };
+  mount(el,{ api, pane:pane.dataset.pane, task:`短片习作 · ${pane.querySelector('header').textContent} · 全部镜头`, toast:activity,
+    onSend({ skills }) { activity(`本轮装配：${skills.map(s => [s.name,s.version].filter(Boolean).join(' ')).join('、') || '不用 Skill'} · 新开干净上下文`); }
+  });
+}
+</script></body></html>

@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Execute the actual CLI payload with just the Ego methods it is allowed to use.
+// The tiny fixture DOM intentionally understands only the HTML authored in this test.
+import assert from 'node:assert/strict';
+import { appendFile, writeFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+import { text } from 'node:stream/consumers';
+
+assert.equal(process.argv[2], 'nodejs');
+const log = action => appendFile(join(dirname(fileURLToPath(import.meta.url)), 'actions'), action + '\n');
+let html, status, current;
+const page = {
+  async goto(url) {
+    current = new URL(url);
+    assert.equal(current.hostname, '127.0.0.1');
+    const response = await fetch(url, { redirect: 'error' });
+    html = await response.text(); status = response.status;
+    await log('goto ' + current.pathname);
+  },
+  async waitForFunction() {},
+  async evaluate(fn) {
+    const attr = (s, k) => s.match(new RegExp(` ${k}="([^"]*)"`))?.[1];
+    const media = Array.from(html.matchAll(/<(img|video) [^>]+>/g), ([tag, name]) => ({
+      tagName: name.toUpperCase(), currentSrc: new URL(attr(tag, 'src'), current).href,
+      width: 320, height: 180, naturalWidth: 640, naturalHeight: 360,
+      videoWidth: 1280, videoHeight: 720, alt: attr(tag, 'alt'), dataset: { author: attr(tag, 'data-author'), preview: attr(tag, 'data-preview') },
+      getAttribute(k) { return attr(tag, k); }, closest() { return null; }, getBoundingClientRect() { return { width: 320, height: 180 }; },
+    }));
+    globalThis.location = current;
+    globalThis.getComputedStyle = () => ({ visibility: 'visible' });
+    globalThis.performance = { getEntriesByType: () => [{ responseStatus: status }] };
+    globalThis.document = {
+      baseURI: current.href, title: '夹具', body: { innerText: html.replace(/<[^>]+>/g, '') },
+      querySelector: q => q.startsWith('meta[name="author"') ? { content: attr(html, 'content') } : null,
+      querySelectorAll: q => q === 'img, video' ? media : [],
+      createElement: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD//gAPTGF2YzYzLjEuMTAyAP/bAEMACAQEBAQEBQUFBQUFBgYGBgYGBgYGBgYGBgcHBwgICAcHBwYGBwcICAgICQkJCAgICAkJCgoKDAwLCw4ODhERFP/EAEwAAQEAAAAAAAAAAAAAAAAAAAAHAQEBAAAAAAAAAAAAAAAAAAAFBxABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAAAP/AABEIABAAEAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AI4Av4p//9k=' }),
+    };
+    return fn();
+  },
+  async screenshot({ path }) { await writeFile(path, 'fake gate'); await log('shot'); },
+};
+const taskSpace = async () => ({
+  spaceId: 37, page(label) { assert.equal(label, 'p1'); return page; },
+  async finish(options) { assert.deepEqual(options, { keep: [] }); await log('finish'); },
+  async handOff() { await log('handoff'); },
+});
+const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+await new AsyncFunction('taskSpace', await text(process.stdin))(taskSpace);

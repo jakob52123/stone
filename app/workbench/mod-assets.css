@@ -1,0 +1,54 @@
+/* prototype.html :root + OpenBot library / miniLib. Scope shared class names to this module. */
+.wbAssets { color-scheme:light dark; --canvas:light-dark(#f5f5f6,#1a1a1a); --sheet:light-dark(#fff,#212121); --raised:light-dark(#fcfcfc,#242424); --obtext:light-dark(#141414,white); --secondary:light-dark(#3a3a3c,#dcdcdc); --sub:light-dark(#6b6b70,#979797); --hair:light-dark(#14141412,rgba(255,255,255,.035)); --edge2:light-dark(#1414141a,rgba(255,255,255,.045)); color:var(--obtext); background:var(--canvas); font:14px/20px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+[data-theme=dark] .wbAssets {color-scheme:dark} [data-theme=light] .wbAssets {color-scheme:light}
+.wbAssets, .wbAssets * {box-sizing:border-box}
+.wbAssets.library {display:flex;flex:1;min-width:0;min-height:0;width:100%;height:100%;container:lib / inline-size}
+.wbAssets input,.wbAssets select,.wbAssets button {font:inherit;color:inherit}
+.wbAssets button {border:0;background:none;cursor:pointer;line-height:inherit}
+.wbAssets button:hover {background:var(--edge2)} .wbAssets button:focus-visible,.wbAssets input:focus-visible,.wbAssets select:focus-visible,.wbAssets [tabindex]:focus-visible {outline:2px solid Highlight;outline-offset:-2px}
+.wbAssets svg {flex:none;vertical-align:middle}
+.wbAssets .libBody {display:flex;flex-direction:column;min-width:0;min-height:0;flex:1}
+.wbAssets .libNav {flex:none;width:280px;padding:12px;border-right:1px solid var(--hair);overflow:auto}
+.wbAssets .option {display:flex;width:100%;align-items:center;text-align:left;gap:8px;min-height:32px;padding:4px 8px;border-radius:8px}
+.wbAssets .option.active,.wbAssets .viewBtns button.active {background:var(--sheet)}
+.wbAssets .option small {margin-left:auto;color:var(--sub)}
+.wbAssets .sectionLabel {font-size:12px;color:var(--sub);margin:16px 8px 4px}
+.wbAssets .mono {display:grid;place-content:center;width:18px;height:18px;border-radius:4px;font-size:11px;background:var(--hair)}
+.wbAssets .tone0 {color:light-dark(#7f22fe,#a684ff)} .wbAssets .tone1 {color:light-dark(#e60076,#fb64b6)} .wbAssets .tone2 {color:light-dark(#45556c,#90a1b9)}
+.wbAssets .libSearch {display:flex;align-items:center;gap:8px;height:32px;border-radius:8px;padding:0 10px;background:var(--sheet);color:var(--sub);margin-bottom:8px}
+.wbAssets .libSearch input {width:100%;min-width:0;color:var(--obtext);font-size:14px;background:transparent;border:0}
+.wbAssets .pageTitle {display:flex;align-items:center;height:38px;flex:none;padding:0 16px;font-weight:500}
+.wbAssets .viewBtns {display:flex;margin-left:auto;gap:4px} .wbAssets .icon {display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:6px}
+.wbAssets .filters {display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:32px;padding:0 16px;margin:8px 0 12px;flex:none}
+.wbAssets .filters button {display:flex;align-items:baseline;padding:0;gap:4px;color:var(--sub);font-weight:400}
+.wbAssets .filters button.active {color:var(--obtext);font-weight:600} .wbAssets .filters button:hover {background:none;color:var(--obtext)}
+.wbAssets .filters small {font:inherit} .wbAssets .collection {flex:1;min-height:0;overflow:auto;padding:0 16px 24px}
+.wbAssets .tiles {display:grid;align-items:start;gap:12px 8px;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+.wbAssets .waterfall {columns:200px;column-gap:8px}
+.wbAssets .asset {display:block;width:100%;text-align:left;white-space:normal;padding:0;overflow:hidden;border-radius:14px;border:1px solid var(--hair);background:var(--sheet);cursor:grab;break-inside:avoid;color:var(--obtext)}
+.wbAssets .asset:hover {background:var(--raised);border-color:var(--edge2)} .wbAssets .asset:active {cursor:grabbing}
+.wbAssets .thumb {display:block;position:relative} .wbAssets .thumb img {display:block;width:100%}
+.wbAssets .tiles .thumb img,.wbAssets .tiles .noImage {aspect-ratio:1;object-fit:cover}
+.wbAssets .thumb time {position:absolute;bottom:6px;right:6px;border-radius:4px;padding:0 4px;font-size:12px;line-height:16px;color:white;background:#000a}
+.wbAssets .noImage {display:grid;place-items:center;width:100%;aspect-ratio:16/9;border:1px dashed var(--edge2);border-radius:8px;background:var(--canvas);color:var(--sub)}
+.wbAssets .assetInfo {padding:8px 12px;display:grid;gap:4px;overflow-wrap:anywhere;font-weight:500}
+.wbAssets .assetInfo small {color:var(--secondary);font-weight:400;font-size:13px;line-height:18px;overflow-wrap:anywhere}
+.wbAssets .assetInfo em {font-style:normal;font-weight:400;font-size:12px;color:var(--sub)}
+.wbAssets .waterfall .asset {margin-bottom:8px}
+.wbAssets .assetList .asset {display:flex;align-items:center;gap:8px;padding:8px;justify-content:start;border-radius:0;background:none;border-width:0 0 1px}
+.wbAssets .assetList .asset:hover {background:var(--sheet)} .wbAssets .assetList .thumb {width:72px;flex:none} .wbAssets .assetList img {border-radius:6px}
+.wbAssets .assetList .assetInfo {flex:1;grid-template-columns:1fr 1fr auto;align-items:center} .wbAssets .assetList time {bottom:0;right:0}
+.wbAssets.miniLib {flex-direction:column;border-left:1px solid var(--hair)} .wbAssets.miniLib .waterfall {columns:2}
+.wbAssets.miniLib .collection {padding:0 8px 16px} .wbAssets.miniLib .libSearch {margin:4px 8px}
+.wbAssets.miniLib .filters {padding:0 10px;gap:2px 8px;margin:4px 0 8px;font-size:12px} .wbAssets.miniLib .filters button {gap:2px;min-height:24px;align-items:center}
+.wbAssets.miniLib .assetInfo {padding:6px 8px;gap:2px;font-size:13px} .wbAssets.miniLib .assetInfo small {font-size:12px} .wbAssets.miniLib .asset {border-radius:12px} .wbAssets.miniLib .pageTitle {height:36px}
+@container lib (max-width:900px){.wbAssets .libNav {width:220px}}
+@container lib (max-width:560px){.wbAssets .libNav {width:130px;padding:6px}.wbAssets .tiles {grid-template-columns:repeat(auto-fill,minmax(min(130px,100%),1fr))}}
+.wbAssets.assetDialog {width:min(480px,90vw);max-height:90vh;overflow:auto;background:var(--sheet);border:1px solid var(--edge2);border-radius:12px;padding:16px;color:var(--obtext)}
+.wbAssets.assetDialog::backdrop {background:#0006} .wbAssets.assetDialog header,.wbAssets.assetDialog footer,.wbAssets .fileLine {display:flex;align-items:center;gap:12px}
+.wbAssets.assetDialog header {justify-content:space-between;margin-bottom:12px}.wbAssets.assetDialog header button {font-size:20px}
+.wbAssets.assetDialog footer {margin-top:16px;justify-content:end}.wbAssets.assetDialog footer button,.wbAssets .fileLine button {background:var(--canvas);border:1px solid var(--edge2);border-radius:8px;padding:5px 10px}
+.wbAssets.assetDialog form>label {display:grid;gap:2px;margin:8px 0;color:var(--sub)} .wbAssets.assetDialog input:not([type=checkbox]),.wbAssets.assetDialog select {width:100%;padding:6px 8px;border:1px solid var(--edge2);border-radius:6px;background:var(--canvas);color:var(--obtext)}
+.wbAssets .fileLine,.wbAssets .pasteTarget {margin-top:12px}.wbAssets .pasteTarget {border:1px dashed var(--sub);text-align:center;border-radius:8px;padding:12px;color:var(--sub)}
+.wbAssets .detailImage {display:block;margin:auto;max-width:100%;max-height:32vh;border-radius:8px}.wbAssets .assetFacts {display:grid;gap:6px 12px;grid-template-columns:auto 1fr}
+.wbAssets .assetFacts>div {display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline}.wbAssets .assetFacts dt {color:var(--sub)}.wbAssets .assetFacts dd {margin:0;min-width:0;overflow-wrap:anywhere}.wbAssets .url {padding:0;text-align:left;color:light-dark(#0064c8,#42a0ff);overflow-wrap:anywhere}

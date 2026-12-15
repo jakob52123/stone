@@ -1,0 +1,100 @@
+/* prototype :root (T3 Code index.css), Orca MediaViewer and EditorViewToggle.
+   Scoped so the standalone preview and a pane share exactly the same palette. */
+.review {
+  color-scheme:light; --bg:oklch(99.2% 0 0); --fg:#18181b; --card:#fff; --muted:#71717b;
+  --line:#e4e4e7; --input:#d4d4d8; --accent:#f4f4f5; --primary:oklch(.488 .217 264);
+  --warn:#9c5200; --lift:0 1px 2px #0000000d; --dialog:0 24px 64px -24px #000a;
+  --glass:blur(12px) saturate(1.14); --mono:ui-monospace,'SF Mono',Menlo,monospace;
+  --f6:color-mix(in srgb,var(--fg) 6%,transparent); --f10:color-mix(in srgb,var(--fg) 10%,transparent);
+  font:13px/20px -apple-system,BlinkMacSystemFont,'Inter Variable','Segoe UI',system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; color:var(--fg); background:var(--bg); container:review / inline-size;
+  height:100%; min-width:0; min-height:0; display:flex; flex-direction:column; flex:1; outline:none;
+}
+@media(prefers-color-scheme:dark){.review {
+  color-scheme:dark; --bg:#000; --fg:#f5f5f5; --card:#111; --muted:#a1a1a1;
+  --line:#ffffff14; --input:#ffffff1c; --accent:#ffffff0a; --primary:oklch(.571 .21 264);
+  --warn:#ff9412; --lift:inset 0 1px #ffffff08; --dialog:inset 0 1px #ffffff0a,0 24px 72px -20px #000e;
+}}
+.review * { box-sizing:border-box; min-width:0; }
+.review [hidden],.review [role=alert]:empty { display:none!important; }
+.review :is(button,input,textarea,select) { font:inherit; color:inherit; background:none; border:0; outline:0; }
+.review button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:0 8px; min-height:28px; cursor:pointer; border-radius:8px; white-space:nowrap; font-weight:500; user-select:none; transition:background .12s,scale .12s; }
+.review button:hover { background:var(--f6); }
+.review :is(button,.reviewSeek):focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.review button:active { scale:.97; }
+.review button:disabled { opacity:.55; cursor:default; }
+.review svg { display:block; flex:none; pointer-events:none; }
+.review .small { font-size:12px; line-height:16px; }
+.review .muted,.review textarea::placeholder { color:var(--muted); }
+.review .row { display:flex; align-items:center; gap:8px; }
+.review .col { display:flex; flex-direction:column; min-height:0; }
+.review .grow { flex:1; min-height:0; }
+.review .cut { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.review .end { margin-left:auto; }
+.review .scroll { overflow:auto; min-height:0; overscroll-behavior:contain; }
+.review .primary { color:white; background:var(--primary); box-shadow:inset 0 1px #ffffff29; }
+.review .primary:hover { background:var(--primary); filter:brightness(1.12); }
+.review .outline { background:var(--accent); border:1px solid var(--input); }
+.review .field { border:1px solid var(--input); border-radius:8px; background:var(--accent); width:100%; height:30px; padding:4px 8px; }
+.review .field:focus { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 24%,transparent); }
+.review .docHead { font-size:12px; min-height:32px; padding:3px 14px; border-bottom:1px solid color-mix(in srgb,var(--line) 72%,transparent); flex:none; }
+.review .docHead .cut:first-child { flex-shrink:3; }
+.review .docHead .cut:nth-child(2) { flex-shrink:2; }
+.review .docHead .previewNote,.review .docHead button { flex:none; }
+.review .docHead .reviewToggle { max-width:35%; overflow-x:auto; }
+.review .reviewBanner { flex:none; background:var(--f6); border-bottom:1px solid var(--line); padding:8px 16px; }
+.review .reviewBanner[role=alert] { background:color-mix(in srgb,var(--warn) 10%,transparent); border-color:color-mix(in srgb,var(--warn) 20%,transparent); font-weight:500; }
+.review .reviewBody { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,62fr) minmax(0,38fr); }
+.review .reviewPlayer { grid-area:1/1; }
+.review .reviewStage { display:flex; align-items:center; justify-content:center; padding:16px; container-type:size; }
+.review .reviewFrame { width:min(100cqw,177.77778cqh); aspect-ratio:16/9; max-width:100%; max-height:100%; background:#000; overflow:hidden; position:relative; cursor:pointer; }
+.review video { display:block; width:100%; height:100%; object-fit:contain; }
+.review .reviewStage [role=alert] { position:absolute; inset:0; display:grid; place-items:center; color:white; }
+.review .reviewControls { flex:none; padding:8px 12px; border-top:1px solid var(--line); gap:10px; align-items:center; }
+.review .reviewControls>.row { width:100%; gap:10px; }
+.review .reviewControls button,.review .reviewControls time { flex:none; }
+.review .reviewControls time { font:16px var(--mono); }
+.review .reviewSeek { position:relative; height:28px; flex:1; cursor:pointer; touch-action:none; }
+.review .reviewSeek::before,.review .reviewFill { position:absolute; top:11px; height:6px; left:0; pointer-events:none; }
+.review .reviewSeek::before { content:''; right:0; background:var(--line); }
+.review .reviewFill { background:var(--primary); }
+.review .reviewSeek button { position:absolute; top:0; padding:0; width:10px; height:28px; border-left:3px solid var(--primary); border-radius:0; transform:translateX(-50%); }
+.review .reviewSeek [data-kind=change] { top:7px; height:16px; min-height:16px; background:color-mix(in srgb,var(--primary) 30%,transparent); border-right:2px solid var(--primary); }
+.review .reviewToggle { display:flex; flex:none; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.review .reviewToggle button { height:23px; min-height:23px; min-width:24px; padding:0 8px; font-size:12px; border-radius:0; border:1px solid transparent; }
+.review .reviewToggle [aria-pressed=true] { background:var(--f10); border-color:color-mix(in srgb,var(--fg) 20%,transparent); box-shadow:var(--lift); }
+.review .reviewInspector { padding:16px 24px; overflow-wrap:anywhere; }
+.review .reviewInspector>* { flex-shrink:0; }
+.review .reviewInspector .pin { align-self:start; color:var(--primary); padding:4px 0; min-height:24px; }
+.review .reviewInspector textarea.field { margin-top:18px; min-height:120px; max-height:none; height:auto; flex:1; resize:none; }
+.review .reviewChanges { margin:12px 0; max-height:230px; overflow:auto; }
+.review .reviewChanges summary { cursor:pointer; }
+.review .reviewChanges .row { border-top:1px solid var(--line); }
+.review .reviewChanges button[data-seek] { flex:1; min-height:24px; border-radius:0; padding-left:0; justify-content:start; text-align:left; white-space:pre-wrap; }
+.review .reviewInspector .primary { height:32px; }
+.review .reviewSubmit { padding-top:6px; flex-wrap:wrap; background:var(--bg); }
+.review [data-pass]:not([hidden])+button { margin-left:0; }
+@container review (width < 1000px) {
+  .review .reviewChanges,.review .reviewInspector .pin { font-size:12px; line-height:16px; }
+  .review .reviewSubmit { position:sticky; bottom:0; }
+}
+@container review (min-width:1000px) {
+  .review .reviewBody { grid-template-columns:minmax(0,1fr) 380px; grid-template-rows:minmax(0,1fr); }
+  .review .reviewInspector { padding:24px 28px; }
+}
+@container review (max-width:480px) {
+  .review .docHead { flex-wrap:wrap; gap:4px; }
+  .review .docHead .cut { max-width:35%; }
+  .review .reviewControls time { font-size:12px; }
+  .review .reviewInspector { padding:10px; }
+}
+.review dialog.dialog { position:fixed; padding:0; color:var(--fg); width:min(512px,95vw); max-height:90vh; border-radius:16px; border:1px solid var(--f10); background:color-mix(in srgb,var(--bg) 80%,transparent); backdrop-filter:var(--glass); box-shadow:var(--dialog); }
+.review dialog:not([open]) { display:none; }
+.review dialog::backdrop { background:color-mix(in srgb,var(--bg) 64%,transparent); backdrop-filter:blur(4px); }
+.review .dialogBody { padding:24px; display:grid; gap:16px; overflow:auto; font-size:14px; }
+.review .dialog h2 { font-size:20px; font-weight:600; line-height:28px; margin:0; }
+.review .dialogFoot { padding:16px 24px; border-top:1px solid var(--line); justify-content:end; background:var(--accent); }
+.review .dialogFoot button { height:32px; padding:0 11px; font-size:14px; }
+.review .dialog label:not(.row) { display:grid; gap:6px; }
+.review .dialog textarea { height:128px; resize:vertical; }
+.review .dialog [role=alert] { color:var(--warn); }
