@@ -1,6 +1,29 @@
-# autopub 核心
+# 磐石 Stone
+
+「磐石」这个名字寓意重在坚持。
 
 核心采用 ESM，无第三方 npm 依赖。把视频任务按平台分开处理；发布与回复只走 `bin/run-adapter.mjs`，不接触 Cookie。协议见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，代理操作指引见 [skills/autopub/SKILL.md](skills/autopub/SKILL.md)。已集成文案、核心和抖音、小红书、视频号适配器。其他平台按协议放入 `adapters/<平台>/{login,publish,readback,comments,reply}.js` 即可，不需要在核心注册。没有适配器目录的平台不能启用。
+
+## 桌面应用
+
+窗口与菜单栏共用一个本地服务。Node ≥24，无需安装 npm 包或构建网页：
+
+```sh
+node bin/autopub.mjs app-server --port 47321
+# 完全离线的演示（用新的空目录，不用生产 home）
+node scripts/app-demo.mjs --home "$(mktemp -d)" --port 47322
+```
+
+默认 home 为 `~/.autopub`，可用 `AUTOPUB_HOME` 覆盖。演示打印本机地址，不打印口令；普通浏览器首次使用下述带口令的入口（口令取本次演示 home 的 `app/token`），不要分享入口。演示页面的「使用演示素材」可选入片段与制作卡；AI、适配器、服务状态和重启均为本地替身，外链不会打开。正式窗口使用 WKWebView 的 `pickFile` / `openExternal` 消息；普通浏览器可填写绝对路径并打开作品链接。所有排期按北京时间解释。
+
+- **入口与鉴权**：只监听 `127.0.0.1`，占用端口时报错，不换端口。`app/server.json` 记录 `{port,pid,startedAt}`，正常退出删除。`app/` 为 700，口令 `app/token` 为 600。外壳以 `/#token=…` 加载无数据的页面。前端将口令留在当前标签页的 `sessionStorage` 并立即清除 fragment。API 使用 `X-Autopub-Token`；图片、视频、事件流支持由鉴权 API 签发的单资源网址，60 秒过期。不使用 cookie。只接受本端口的 `127.0.0.1` / `localhost` Host；拒绝带其他 Origin 的写入，不提供 CORS。不要将服务反代到公网，不要把口令写入日志。
+- **创作工作台 `/`**：资源来自仓库 `app/workbench/`，不执行旧的 `app/workbench.html`。左栏「项目 +」选择真实文件夹，项目行右侧「+」开新会话；普通浏览器手填绝对路径。输入旁可选本机已安装的 Claude Code / Codex / Pi；Enter 发送、Shift+Enter 换行。附件是交给本机 Agent 的绝对路径，不是上传。Agent 以该目录为 cwd 并按当前用户的完整权限执行；只添加信任的项目，不要向会话输入凭据。切 Agent 不转交旧上下文；切回同一 Agent 用它自己的 session id。`工作中` 可停止，停止不撤销已写的文件或外部操作。最多四格，拖标签换位、拖分隔线调宽、⌘⇧Enter 放大/恢复。文本和 Markdown 文件链接可在工作台预览（项目内普通非隐藏文件、最多 128 KiB），其他文件提供定位。CLI 没给出可核实的剩余额度就不画额度；token 用量不是账号配额。
+- **存储**：`$AUTOPUB_HOME/workbench/projects.json`、`sessions/<id>.json` 和 `layout.json` 原子替换；CLI 自己的续聊记录由对应 CLI 管理。工作台窗口关闭前后的数据不依赖浏览器缓存。当前输入草稿只在本页内保留。`/panel` 仍是原发布面板；首页的运营巡检 Bot 复用相同的巡检数据、逐条回复/跳过、核对和发布确认流程。运行 `sh app/macos/install.sh` 默认安装到 `/Applications/Stone.app`，详见 [Mac 安装说明](app/macos/README.md)；只构建可运行 `sh app/macos/build.sh`，产物在 `dist/Stone.app`。已运行的旧服务需要由本人退出后重启，才会提供新首页。
+- **可选个人头像**：默认是纯色「巡」字标。在本机对自己持有的定稿原型运行 `node scripts/workbench-avatar.mjs /绝对路径/prototype.html "$AUTOPUB_HOME"`（显式指定实际运行时 home）。它只提取 `data-bot-shape="capsule"` 的 SVG 和墨镜图层，不执行原型，不覆盖同名文件；写 `app/assets/bot-yunying{,-body,-shades}.svg`。刷新页面后可见。也可只放 `bot-yunying.svg` 使用静态头像。不要把这些素材放进仓库。离线试用时传本次 `mktemp -d` 的目录，不传生产 home。
+- **菜单栏**：`GET /api/health`；`GET /api/summary` 返回 `alma`、`tick`、`pausedAll`、`needsYou`、`next`。后者读内存快照，不启动 CLI 或浏览器；后台约 10 秒刷新服务和任务，写操作完成时刷新任务。定时服务按需启动，两次运行之间已加载并等待也视为在线；上次结果看 tick 心跳。`POST /api/pause-all {"paused":true}` 返回 `{"pausedAll":true}`（恢复传 `false`）。
+- **暂停语义**：全局标记是 `$AUTOPUB_HOME/data/paused-all`，独立于 `runtime.json` 的 `paused[平台]` 和 `commentsAutoReply`。切换与 tick / CLI 共用 home 写锁；有正在运行的动作时拒绝切换并提示稍后重试，不假称已中断一次点击。暂停成功后不再授权、派发或回复；live tick 只记心跳，保留队列，手动只读核对、预填和标记不回仍可用。取消暂停不解除平台暂停，过期任务仍按原窗口扣留。不撤回已经提交给平台的原生定时作品。
+- **窗口操作**：`GET /api/view`、`/api/comments` 提供列表；`POST /api/select` 登记选中的媒体，视频仅以当前选择的不透明 ID 提供，支持 Range，换选即撤销旧入口。预填走 `job create --spec` 和逐平台 `publish --dry-run`，AI 声明沿用核心硬性要求（不可取消）。截图通过受保护的任务接口读取。`POST /api/preflight` 等长操作返回 `202 {id}`，用 `GET /api/tasks/:id` 查阶段、输出尾部和结果。服务端核验所有目标已预填、存在截图，确认凭据一次有效并绑定任务快照；界面显示正式文案与截图后，只有点「确认发布 / 确认排期」才调用授权。仅该子进程（或单条回复的发送子进程）获得 live 环境开关，其他 CLI 不继承。跨 home 的真实浏览器操作仍由原 browser.lock 串行。
+- **评论**：自动回复默认关，开启前需明确同意。`comments skip --platform p --post id --comment id` 标记本人选择不回；`comments reply --platform p --post id --comment id --text-file file --live` 只接受这一条的最终文字，不依赖自动回复开关。保留双闸、账号核对、原评论复查、确定性过滤、配额、间隔和发送前台账占位；结果不明不得再发。`comments run` 仍为原来的批量操作，窗口拉取只用 dry-run。
 
 ## 依赖
 
