@@ -612,10 +612,27 @@ class Policy:
             cfg['topicInbox'] = str(self.inbox)
         return cfg
 
-    def blocked(self, path):
+    def read_file(self, raw):
+        """Only Read (not tree search, Bash or Write) gets the attachment exception."""
+        inbox = Path.home() / '.autopub/bridge/inbox'
+        original = absolute(raw, self.workspace)
+        if inbox not in self.read or not within(original, (inbox,)):
+            return self.path(raw)
+        path_limit(raw)
+        if original.resolve() != original or not original.is_file() or original.stat().st_nlink != 1:
+            raise Denied('附件不是独立普通文件')
+        if self.blocked(original, skip_runtime=True):
+            raise Denied('命中 denyPaths')
+        return original
+
+    def blocked(self, path, *, skip_runtime=False):
         for parent in itertools.chain((path,), path.parents):
             name = folded(parent)
-            if any(fnmatch.fnmatchcase(name, pattern) for pattern in self.patterns) or chromium(parent):
+            if skip_runtime and parent == Path.home() / '.autopub/bridge':
+                patterns = self.patterns - {name}
+            else:
+                patterns = self.patterns
+            if any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns) or chromium(parent):
                 return True
         return False
 
@@ -1201,7 +1218,7 @@ def authorize(event, cfg):
         if role == 'supervisor' or (name == 'WebFetch' and not allowed_url(args['url'])):
             raise Denied('只读助手仅可抓取本条原始 URL 或平台域名')
     elif name == 'Read':
-        policy.path(args['file_path'])
+        policy.read_file(args['file_path'])
     elif name in ('Grep', 'Glob'):
         policy.search(name, args)
     elif name in ('Edit', 'Write'):

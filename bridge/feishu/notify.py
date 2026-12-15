@@ -28,13 +28,15 @@ def save(path, data, staging=None):
             Path(f.name).unlink(missing_ok=True)
 
 
-def enqueue(root, text, urgent=False, reply_key=None):
-    if not text.strip() or '\0' in text:
+def enqueue(root, text, urgent=False, reply_key=None, *, images=None, restricted=True):
+    if (not text.strip() and not images) or '\0' in text:
         raise ValueError('invalid text')
     outbox = root / 'outbox'
     dest = outbox / ('now' if urgent or reply_key else 'normal')
     name = f'{time.time_ns()}-{uuid.uuid4().hex}.json'
     item = {'key': reply_key or 'notify:' + name, 'text': text, 'created': time.time()}
+    if images:
+        item.update(images=images, restricted=restricted)
     # The consumer can rename normal/ to batch/ between mkdir and replace.
     # Stage outside both, so a batch always contains only complete messages.
     for attempt in range(3):

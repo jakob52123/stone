@@ -1,6 +1,18 @@
 # 飞书私聊 → Bot 主管
 
-桥接只处理配置中 `ownerOpenId` 发来的 `p2p` 消息。文本和富文本取正文，不下载附件。使用已配置的机器人 CLI 档，不切全局当前档，不登录用户身份。一个应用只能有一个长连接消费者。`/new` 或「新会话」清除本私聊的续接和待确认，不删除历史。
+桥接只处理配置中 `ownerOpenId` 发来的 `p2p` 消息。可以接收文字、图片、文件和富文本中的图片，也能以图片消息回复。使用已配置的机器人 CLI 档，不切全局当前档，不登录用户身份。一个应用只能有一个长连接消费者。`/new` 或「新会话」清除本私聊的续接和待确认，不删除历史。
+
+## 权限档与附件
+
+`permissionLevel` 缺省或 `"restricted"`：下文的读写范围、规矩钉住、受保护文档表、工具守卫和确认码均生效。附件 inbox 是额外的 **Read 只读**范围，不是项目写根或派单目录。示例配置不开放完全权限。
+
+仅个人自用、理解代价后，才在自己的 `~/.autopub/bridge.json` 中加 `"permissionLevel": "full"`。此档以 workspace 为 cwd，主管用 `--permission-mode bypassPermissions` 直接操作；不挂桥接 guard，不用读写白名单、pins、reader、受保护文档表或四位码。系统提示要求完成后说明动作与改动文件，删除优先进废纸篓，不复述密钥。**这不是沙箱**：取得主人飞书账号的人，或诱导模型的附件、网页、项目文件，都可能以该 Mac 用户的系统权限读文件、运行命令、修改或传出数据；文本打码不会检查图片像素。它不授予 root、也不解除 macOS 系统隐私限制。主人私聊校验、去重、出站打码、静默时段不变。改档后由主人自检、重启，`--check` 显示生效档；恢复默认请删去该字段并重新核对 pins。其他值报配置错误。
+
+**收附件**：先用 bot 的 `im +messages-resources-download --message-id <id> --file-key <key> --type image|file --output ./resource[.扩展名]` 下载到运行目录下的一次性临时目录，核对后移入 `~/.autopub/bridge/inbox/YYYY-MM-DD/`。文件名含 message_id 和随机后缀，不采信远端提供的目录。北京日期分桶，启动时按 mtime 清理超过 7 天的普通文件。图片 20 MiB、文件 50 MiB：已知超限不请求；大小未知时先下载再检查，超限删除临时文件、直接告诉主人，不进 inbox、不把文件交给 Claude。**这不是网络流量或临时磁盘用量上限。** 下载失败只报告分类、修复提示或 CLI 退出码，不回显原始 stderr。
+
+**发图**：主管在回复中每张独占一行 `发图：<绝对路径>`，最多 5 行。先发剩余文字，再逐张用 `im images create --data '{"image_type":"message"}' --file image=./upload.<扩展名>` 上传已检查的副本；用 `im +messages-send --user-id <ownerOpenId> --image <image_key> --idempotency-key <稳定键>` 发到同一主人私聊。支持 PNG、JPG/JPEG、GIF、WebP、BMP，单张最多 10 MiB。受限档按 readRoots 或 inbox 的读取权限检查；full 不限目录。拒发会列出原行和原因（仍做文本凭据打码）。
+
+**应用权限**：以上命令都用 `--as bot`，复用配置的 `--profile` 与隔离配置目录。开发者后台开启机器人能力、订阅 `im.message.receive_v1`，检查私聊接收 `im:message.p2p_msg:readonly`、下载 `im:message:readonly`、上传 `im:resource`（或 `im:resource:upload`）、发送 `im:message:send_as_bot`、表情 `im:message.reactions:write_only`，发布新应用版本。不要用用户登录来补 bot 权限。
 
 ## 配置、钉住规矩和上线
 
@@ -38,7 +50,7 @@
 
 ## 工具与确认
 
-主管以 `claude -p --restricted --strict-mcp-config --disable-slash-commands --permission-mode dontAsk` 运行，正文走 stdin，按 chat_id 续接。前言或已钉住的规矩变化会开新会话。只给 Read、Grep、Glob、Edit、Write、Bash；`--allowedTools` 限定预授权，`--settings` 给出拒绝规则和 `PreToolUse` 钩子。主管和 reader 钩子均设置 `onFailure: block`、`timeout: 30`，解释器启动失败、超时、异常退出也要拦。`guard.py` 读取 `WB_GUARD_CONFIG` 和钩子 JSON，放行退出 0，拒绝或异常退出 2。禁止直接调用飞书 CLI、拼接命令、重定向、后台执行和 shell 展开。
+以下是默认 restricted 档的规矩。主管以 `claude -p --restricted --strict-mcp-config --disable-slash-commands --permission-mode dontAsk` 运行，正文走 stdin，按 chat_id 续接。前言或已钉住的规矩变化会开新会话。只给 Read、Grep、Glob、Edit、Write、Bash；`--allowedTools` 限定预授权，`--settings` 给出拒绝规则和 `PreToolUse` 钩子。主管和 reader 钩子均设置 `onFailure: block`、`timeout: 30`，解释器启动失败、超时、异常退出也要拦。`guard.py` 读取 `WB_GUARD_CONFIG` 和钩子 JSON，放行退出 0，拒绝或异常退出 2。禁止直接调用飞书 CLI、拼接命令、重定向、后台执行和 shell 展开。
 
 - Bash 最多 8 KiB；路径最多 1024 字节、64 段，检查原始路径和 realpath。读写均拒绝凭据、环境配置、浏览器存储和会话副本、抓包、数据库、备份等。不要把混杂个人数据的目录或临时工作区整体授权。
 - SQLite 旁路（含 `-wal`、`-shm`、`-journal`）、Account Web Data 和 access keys 副本也在禁区。同时有 `Local State` 文件和 `Default/` 的 Chromium 档案目录整树拒绝读写。含服务凭据的普通 `config.json` 请把所在数据目录显式列入 `denyPaths`。
