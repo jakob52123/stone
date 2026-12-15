@@ -1053,8 +1053,8 @@ test('ap12-live-gate-3: retry 前复核摘要，拒绝篡改的授权', t => {
   const h = setup(t), id = h.ready(); h.use('missing'); h.set('publish', noClick); h.fail('publish',id,'--live');
   for (const n of [15,30]) { h.minutes(n); h.run('reconcile'); }
   const job = json(h.jobFile(id)); job.targets[0].authDigest = 'changed'; put(h.jobFile(id),job);
-  h.fail('retry',id,'--platform','douyin','--force','--live');
-  assert.equal(h.target(id).holdReason,'copy_changed');
+  assert.match(h.fail('retry',id,'--platform','douyin','--force','--live'),/job cancel/);
+  assert.equal(h.target(id).holdReason,undefined);
   assert.equal(h.calls('publish','live').length,1);
 });
 
@@ -1337,11 +1337,11 @@ test('ap13-schedule-4: 首次失败通知一次，overdue 保留回读根因', t
   for (const s of [h.target(id).lastError,h.notifications(),h.report()]) assert.match(s,/定时迟到.*（此前：发布前回读失败：读取内容管理超时）/);
 });
 
-test('ap12-comments-1-reopen: 模型照念同音字时 decide 转人工，不填回复框', t => {
+test('ap12-comments-1-reopen / ap15-comments-2: 同音号码不送模型，不填回复框', t => {
   const h = setup(t); const text = '衣山吧铃铃衣山吧铃铃铃';
   h.comments({...sample,text:'来读一下'+text}); h.env.FAKE_OUTPUT = JSON.stringify({...reply,text});
   h.run(...liveComments); assert.equal(h.calls('reply').length,0);
-  assert.equal(h.ledger()[0].reason,'回复复述了评论原文'); assert.equal(h.ledger()[0].status,'escalate');
+  assert.equal(h.ledger()[0].reason,'疑似广告'); assert.equal(h.ledger()[0].status,'skip'); assert.ok(!existsSync(h.file('prompt')));
 });
 
 test('ap13-comments-3: 方括号投诉不能当表情，报告列评论前 20 字', t => {
@@ -1359,7 +1359,7 @@ test('ap12-adapters-1-reopen: --spec 的核验提醒只打到 stderr', t => {
   assert.match(r.stderr,/提醒.*核验/); assert.match(r.stdout,/^job-[\w-]+\n$/);
 });
 
-test('ap15-E: 默认 tick 只拟稿，重复轮次不重判；启用后同一评论只回复一次', t => {
+test('ap15-E / ap15-comments-5: 默认 tick 只拟稿，启用后回复一次，报告不再列旧稿', t => {
   const h = setup(t,{commentsAutoReply:undefined,commentsDailyLimit:1});
   h.comments(); h.run('login','--platform','douyin');
   h.run('tick','--live'); h.minutes(61); h.run('tick','--live');
@@ -1373,6 +1373,7 @@ test('ap15-E: 默认 tick 只拟稿，重复轮次不重判；启用后同一评
   h.run('tick','--live'); h.minutes(122); h.run('tick','--live');
   assert.equal(h.calls('reply','live').length,1);
   assert.equal(h.ledger().at(-1).status,'replied');
+  assert.doesNotMatch(h.report(),/拟回复：|打开 commentsAutoReply 后才/);
 });
 
 test('ap15-E: 关闭时交互拒绝且不调适配器，dry-run 不受影响', t => {
@@ -1414,23 +1415,24 @@ test('ap14-tick-3: config 语法错误仍记事件、报告及心跳，通知按
   assert.equal(h.notifications().match(/needs_attention/g).length,1);
   assert.equal(read(h.file('data/events.jsonl')).match(/tick_error/g).length,2);
   assert.match(h.report(),/上次 tick.*失败/);
-  assert.equal(json(h.file('data/runtime.json')).lastTick.ok,false);
+  assert.equal(json(h.file('data/runtime.json')).lastDryTick.ok,false);
   h.minutes(361); h.fail('tick'); assert.equal(h.notifications().match(/needs_attention/g).length,2);
 });
 
-test('ap14-tick-3: 打开存储后异常仍报告并通知', t => {
+test('ap14-tick-3 / ap15-state-1: 单文件损坏不会中止 tick，告警指明路径', t => {
   const h = setup(t), id = h.create(); writeFileSync(h.jobFile(id),'{');
-  h.fail('tick'); h.fail('tick');
+  h.run('tick'); h.run('tick');
   assert.equal(h.notifications().match(/needs_attention/g).length,1);
-  assert.equal(json(h.file('data/runtime.json')).lastTick.ok,false);
-  assert.match(h.report(),/tick_error/);
+  assert.equal(json(h.file('data/runtime.json')).lastDryTick.ok,true);
+  assert.ok(h.report().includes(h.jobFile(id)));
 });
 
-test('ap14-tick-2: status 和 report 使用独立心跳，超过两轮提醒', t => {
-  const h = setup(t); h.run('tick'); h.minutes(20);
+test('ap14-tick-2 / ap15-tick-3: status 和 report 使用独立 live 心跳，超过两轮提醒', t => {
+  const h = setup(t); h.run('tick','--live'); h.minutes(20);
   assert.doesNotMatch(h.run('report'),/分钟未更新/); h.minutes(21);
   for (const cmd of ['status','report']) assert.match(h.run(cmd),/上次 tick[^]*要你处理[^]*20 分钟未更新/);
-  h.run('tick'); assert.doesNotMatch(h.report(),/分钟未更新/);
+  h.run('tick'); assert.match(h.report(),/分钟未更新/);
+  h.run('tick','--live'); assert.doesNotMatch(h.report(),/分钟未更新/);
 });
 
 test('ap14-state-1: 尾部半行后取消不被吞，坏行报警一次', t => {
@@ -1510,10 +1512,10 @@ for (const flag of ['draftLeft','draftBlocked']) test(`ap14-tick-4: dry-run ${fl
   h.use('ok'); h.run('login','--platform','douyin'); assert.equal(paused(),undefined);
 });
 
-test('ap14-tick-1: EPERM 单独扣留并告知路径和权限', t => {
+test('ap14-tick-1 / ap15-tick-9: EPERM 单独扣留并告知取消后新建', t => {
   const h = setup(t), id = h.ready('2027-03-14 18:00'); h.run('publish',id,'--live');
   h.env.FAKE_DENY_PATH=h.target(id).dryRun.media.video.realpath; h.minutes(60); h.fail('tick','--live');
-  assert.equal(h.target(id).holdReason,'media_unreadable'); assert.match(h.notifications(),/demo.mp4（EPERM）。多半是 launchd/);
+  assert.equal(h.target(id).holdReason,'media_unreadable'); assert.match(h.notifications(),/demo.mp4（EPERM）。多半是 launchd.*job cancel .*未来时间新建/);
   assert.equal(h.calls('publish','live').length,0);
 });
 
@@ -1535,6 +1537,170 @@ test('ap14-tick-7: 多端上传每端重新检查本机窗口', t => {
 test('ap14-adapters-3: 点击前交接记未发送，不标 attempted', t => {
   const h=setup(t); h.comments(); h.set('reply',{ok:false,status:'needs_user',attempted:false,reason:'安全验证'});
   h.fail(...liveComments); assert.equal(h.ledger().at(-1).attempted,false); assert.match(h.ledger().at(-1).reason,/未发送/);
+});
+
+test('ap15-comments-1 / ap15-E: 草稿的转人工与跳过决定不重判', t=>{
+  const h=setup(t,{commentsAutoReply:false}), items=[];
+  for (const [i,decision,text] of [[1,'escalate','隐私'],[2,'reply','加我'],[3,'skip',''],[4,'reply','谢谢']]) {
+    items.push({...sample,commentId:String(i),text:i===4?'投诉':'你好'});
+    h.comments(...items); h.minutes(i*61); h.env.FAKE_OUTPUT=JSON.stringify({decision,text,reason:'判断'}); h.run('tick','--live');
+  }
+  assert.deepEqual(h.ledger().map(x=>x.status),['escalate','escalate','skip','escalate']);
+  const notices=h.notifications(), prompt=read(h.file('prompt'));
+  const cfg=json(h.file('config.json')); cfg.commentsAutoReply=true; put(h.file('config.json'),cfg);
+  h.run('tick','--live'); assert.equal(h.notifications(),notices); assert.equal(read(h.file('prompt')),prompt); assert.equal(h.calls('reply').length,0);
+});
+
+test('ap15-comments-4: 作者、作品、全轮拟稿上限均在模型前让出',t=>{
+  const h=setup(t,{commentsAutoReply:false,commentsDailyLimit:4});
+  const items=['甲','甲','乙','丙','丁','戊','己'].map((author,i)=>({...sample,author,uid:String(author),commentId:String(i),postId:i>4?'2':'1'}));
+  h.comments(...items); h.run('tick','--live');
+  assert.deepEqual(h.ledger().map(x=>x.commentId),['0','2','3','5']);
+  assert.equal(read(h.file('prompt')).match(/<USER_COMMENT>/g).length,4);
+  h.minutes(61); h.run('tick','--live'); assert.deepEqual(h.ledger().slice(4).map(x=>x.commentId),['4','6']);
+  h.minutes(24*60+1); h.run('tick','--live'); assert.equal(h.ledger().at(-1).commentId,'1');
+});
+
+test('ap15-tick-1: 未送达的 overdue 扣留不重复派发，后续 tick 补通知',t=>{
+  const h=setup(t), id=h.ready('2027-03-14 17:05'); h.run('publish',id,'--live'); h.minutes(31);
+  const cmd=h.env.AUTOPUB_NOTIFY_CMD; h.env.AUTOPUB_NOTIFY_CMD='/usr/bin/false'; h.fail('tick','--live');
+  assert.equal(h.target(id).holdReason,'overdue'); assert.match(h.run('status'),/通知命令失败 1 次/);
+  h.env.AUTOPUB_NOTIFY_CMD=cmd; h.fail('tick','--live'); h.fail('tick','--live');
+  assert.equal(h.calls('publish','live').length,0); assert.equal(h.notifications().match(/定时迟到/g).length,1);
+});
+
+test('ap15-tick-2: 无心跳授权只警告；到点未派发独立于心跳',t=>{
+  const h=setup(t), id=h.ready('2027-03-14 18:00');
+  const r=spawnSync(process.execPath,['--experimental-test-module-mocks','test/fixtures/simulate.mjs'],{env:h.env,input:JSON.stringify({args:['publish',id,'--live'],allow:true}),encoding:'utf8'});
+  assert.equal(r.status,0); assert.match(r.stderr,/没有新近的 live tick 心跳/);
+  h.minutes(71); h.run('tick'); assert.match(h.run('status'),/还没有 tick 心跳[^]*到点未派发/);
+  const file=h.file('data/runtime.json'), meta=json(file); meta.lastTick={at:h.env.AUTOPUB_FAKE_NOW,ok:true}; put(file,meta);
+  assert.match(h.run('report'),/到点未派发/);
+});
+
+test('ap15-tick-5: 配置故障不吞通知，修复后重置去重',t=>{
+  const h=setup(t), f=h.file('config.json'), cfg=json(f), cmd=h.env.AUTOPUB_NOTIFY_CMD; writeFileSync(f,'{');
+  h.env.AUTOPUB_NOTIFY_CMD='/usr/bin/false'; h.fail('tick'); assert.ok(!existsSync(h.file('data/tick-error.json')));
+  h.env.AUTOPUB_NOTIFY_CMD=cmd; h.fail('tick'); assert.ok(h.notifications().includes(f));
+  put(f,cfg); h.run('tick'); writeFileSync(f,'{'); h.fail('tick'); assert.equal(h.notifications().match(/config.json/g).length,2);
+});
+
+test('ap15-state-1: 损坏文件不挡另一视频派发，但同平台新建受保护',t=>{
+  const h=setup(t), a=h.ready(), b=other(h,'2027-03-14 18:00','新一集'); h.run('publish',b,'--live');
+  writeFileSync(h.jobFile(a),'{'); h.minutes(61); h.run('tick','--live'); assert.equal(h.target(b).state,'verified_published');
+  assert.ok(h.run('status').includes(h.jobFile(a)));
+  const spec=json(h.file('spec.json')); spec.targets[0].scheduleAt=null; spec.targets[0].title='另一新标题';
+  spec.video=h.file('new.mp4'); writeFileSync(spec.video,'different'); put(h.file('spec.json'),spec);
+  assert.ok(h.fail('job','create','--spec',h.file('spec.json')).includes(h.jobFile(a)));
+});
+
+test('ap15-state-2: 移走文件后仍按 created 视频身份或标题保护，旧 begin 保守拒绝',t=>{
+  const h=setup(t), id=h.ready(); h.run('publish',id,'--live'); rmSync(h.jobFile(id));
+  assert.match(h.run('status'),/缺失（douyin）/); h.run('tick'); assert.ok(h.notifications().includes(id));
+  const args=['job','create','--spec',h.file('spec.json'),'--allow-duplicate','douyin']; assert.match(h.fail(...args),/受保护冲突/);
+  const f=h.file('data/events.jsonl'); writeFileSync(f,read(f).trim().split('\n').map(l=>{const r=JSON.parse(l);delete r.titles;delete r.videoIdentity;return JSON.stringify(r);}).join('\n')+'\n');
+  assert.match(h.fail(...args),/受保护冲突/);
+});
+
+test('ap15-state-3: 换昵称拒绝 retry，保留原诊断并指向窄取消',t=>{
+  const h=setup(t), id=attentionJob(h), before=h.target(id), cfg=json(h.file('config.json')); cfg.platforms.douyin.nickname='新昵称'; put(h.file('config.json'),cfg);
+  assert.match(h.fail('retry',id,'--platform','douyin','--force','--live'),/job cancel/); assert.deepEqual(h.target(id),before);
+});
+
+test('ap15-state-4: 核实的残片替换为 events_repaired 后告警消失',t=>{
+  const h=setup(t); h.create(); const f=h.file('data/events.jsonl'); appendFileSync(f,'{oops\n'); assert.match(h.run('status'),/行损坏/);
+  writeFileSync(f,read(f).replace('{oops',JSON.stringify({type:'events_repaired',line:2,at}))); assert.doesNotMatch(h.run('report'),/行损坏/);
+});
+
+test('ap15-state-5: 两种任务副本不进队列且待办带文件名',t=>{
+  const h=setup(t), id=h.ready('2027-03-14 18:00'); h.run('publish',id,'--live');
+  for(const s of [' 副本','-backup']) cpSync(h.jobFile(id),h.jobFile(id+s)); h.minutes(61); h.run('tick','--live');
+  assert.equal(h.calls('publish','live').length,1); const status=h.run('status'); assert.match(status,/非任务文件.*副本/); assert.match(status,/非任务文件.*backup/); assert.doesNotMatch(status,/对不上/);
+});
+
+test('ap14-state-3-reopen: 已命中但未点击，伪造 retry 不能 begin',t=>{
+  const h=setup(t), id=h.ready(); h.set('publish',noClick); h.run('publish',id,'--live'); assert.equal(h.target(id).state,'verified_published');
+  transitionFixture(h,id,'verified_published','queued','retry'); const job=json(h.jobFile(id)); job.targets[0].state='queued'; put(h.jobFile(id),job);
+  h.fail('tick','--live'); assert.equal(h.target(id).holdReason,'replay_conflict');assert.equal(h.calls('publish','live').length,1);
+});
+
+test('ap14-state-8-reopen: 草稿暂停解除，再次登录失效不复活旧草稿待办',t=>{
+  const h=setup(t),id=h.ready(); h.set('publish',{...noClick,draftLeft:true});h.fail('publish',id,'--live');
+  h.run('login','--platform','douyin'); h.set('login',{ok:false,loggedIn:false,error:'登录失效'}); h.fail('login','--platform','douyin');
+  assert.doesNotMatch(h.report().split('## 发布任务')[0],/发布时留有/);
+});
+
+test('ap15-adapters-3: 回复点击后交接，暂停通知禁止再点发送',t=>{
+  const h=setup(t); h.comments(); h.set('reply',{ok:false,status:'needs_user',attempted:true,reason:'安全验证'});
+  h.fail(...liveComments); assert.match(h.notifications(),/已点击发送一次.*勿再点发送/);
+});
+
+function kuaishouHome(t) {
+  return setup(t, { platforms: { kuaishou: { enabled: true }, douyin: { enabled: false }, tencent: { enabled: false } } });
+}
+const kuaishouFilled = extra => ({ ok: true, status: 'dry_run_filled', draftLeft: false, shots: ['/fake/ks.png'],
+  filled: { title: '$title', desc: '$desc', tags: '$tags', aiDeclared: '$aiDeclared', scheduleAt: '$scheduleAt', visibility: '$visibility', location: '', sync: '关闭', account: 'ok', sameCity: false, ...extra } });
+
+test('ap16k: verifiedForm 位置非空则预填停在 planned', t => {
+  const h = kuaishouHome(t);
+  h.set('publish', kuaishouFilled({ location: '北京' }), 'kuaishou');
+  const id = h.create(null, { target: { platform: 'kuaishou' } });
+  h.fail('publish', id, '--dry-run');
+  assert.equal(h.target(id).state, 'planned');
+  assert.equal(h.target(id).dryRun.filled.location, '北京');
+});
+
+test('ap16k: verifiedForm 同步不是关闭则预填停在 planned', t => {
+  const h = kuaishouHome(t);
+  h.set('publish', kuaishouFilled({ sync: '开启' }), 'kuaishou');
+  const id = h.create(null, { target: { platform: 'kuaishou' } });
+  h.fail('publish', id, '--dry-run');
+  assert.equal(h.target(id).state, 'planned');
+  assert.equal(h.target(id).dryRun.filled.sync, '开启');
+});
+
+test('ap16k: verifiedForm 账号不是 ok 则预填停在 planned', t => {
+  const h = kuaishouHome(t);
+  h.set('publish', kuaishouFilled({ account: 'mismatch' }), 'kuaishou');
+  const id = h.create(null, { target: { platform: 'kuaishou' } });
+  h.fail('publish', id, '--dry-run');
+  assert.equal(h.target(id).state, 'planned');
+  assert.equal(h.target(id).dryRun.filled.account, 'mismatch');
+});
+
+test('ap16k: verifiedForm 同城仍勾选则预填停在 planned', t => {
+  const h = kuaishouHome(t);
+  h.set('publish', kuaishouFilled({ sameCity: true }), 'kuaishou');
+  const id = h.create(null, { target: { platform: 'kuaishou' } });
+  h.fail('publish', id, '--dry-run');
+  assert.equal(h.target(id).state, 'planned');
+  assert.equal(h.target(id).dryRun.filled.sameCity, true);
+});
+
+test('ap16k: 位置空、同步关闭、账号核对通过才 dry_run_ok', t => {
+  const h = kuaishouHome(t);
+  h.set('publish', kuaishouFilled(), 'kuaishou');
+  const id = h.create(null, { target: { platform: 'kuaishou' } });
+  h.run('publish', id, '--dry-run');
+  const target = h.target(id);
+  assert.equal(target.state, 'dry_run_ok');
+  assert.equal(target.dryRun.filled.location, '');
+  assert.equal(target.dryRun.filled.sync, '关闭');
+  assert.equal(target.dryRun.filled.account, 'ok');
+  assert.equal(target.dryRun.filled.sameCity, false);
+  assert.equal(target.dryRun.draftLeft, false);
+});
+
+test('ap16k: 72 小时预查包含快手', t => {
+  const h = kuaishouHome(t);
+  h.set('login', { ok: true, loggedIn: true, nickname: '示例账号2' }, 'kuaishou');
+  h.set('readback', { ok: true, posts: [{ title: '$title', createdAt: '$now' }] }, 'kuaishou');
+  const id = h.ready(null, { target: { platform: 'kuaishou' } });
+  h.fail('publish', id, '--live');
+  assert.equal(h.target(id).state, 'failed');
+  assert.equal(h.target(id).attempted, false);
+  assert.match(h.target(id).lastError, /72 小时/);
+  assert.equal(h.calls('publish', 'live').length, 0);
 });
 
 test('launchd preview renders actual paths and interval, does not initialize home or install', t => {

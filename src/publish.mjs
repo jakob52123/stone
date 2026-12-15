@@ -26,7 +26,10 @@ function authDigest(job, t) {
   return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
 }
 
+export const retryAdvice = (job,t) => `账号或授权参数已变更，不能重试；本人核对后 job cancel ${job.id} --platform ${t.platform}，再改时间新建`;
 async function authorized(store, job, t) {
+  if (t.state === 'needs_attention' && (t.holdReason || copyDigest(job,t) !== t.dryRun?.copyDigest || authDigest(job,t) !== t.authDigest ||
+      store.config.platforms[t.platform]?.nickname !== t.authorizedNickname)) throw new Error(retryAdvice(job,t));
   if (t.holdReason) return false;
   if (copyDigest(job, t) !== t.dryRun?.copyDigest || authDigest(job, t) !== t.authDigest ||
       !['local', 'native', 'immediate'].includes(t.delivery) || (t.delivery === 'immediate') !== (t.scheduleAt === null)) {
@@ -59,6 +62,7 @@ function verifiedForm(t, params, filled) {
     const { category, tid } = params.platformExtra;
     return category ? filled.category === category : filled.tid === tid;
   }
+  if (t.platform === 'kuaishou') return filled.location === '' && filled.sync === '关闭' && filled.account === 'ok' && filled.sameCity === false;
   return true;
 }
 
@@ -85,6 +89,12 @@ async function dryRun(store, job, t) {
     await pause(store, 'douyin', `dry-run 留有草稿 ${params.title} 或续编提示，请到上传页处理后 login --platform douyin 解除；${t.lastError}`, r.shots, 'draft');
     return false;
   }
+  if (t.platform === 'kuaishou' && (r.draftLeft === true || r.draftBlocked === true)) {
+    t.lastError = r.reason || r.error || '草稿清理未确认';
+    store.saveJob(job);
+    await pause(store, 'kuaishou', `dry-run 留有继续编辑提示 ${params.title}，请到上传页处理后 login --platform kuaishou 解除；${t.lastError}`, r.shots, 'draft');
+    return false;
+  }
   if (r.ok && r.status === 'dry_run_filled' && verifiedForm(t, params, r.filled) && r.shots.length && r.draftLeft === false) {
     if (mediaMatches(job, media)) {
       t.dryRun.media = media;
@@ -107,13 +117,13 @@ async function checkAccount(store, job, t) {
   return false; // login already persisted the pause and sent the notification
 }
 
-async function hold(store, job, t, message, reason = 'overdue') {
+async function hold(store, job, t, message, reason = 'overdue', notifyPaused = false) {
   if (!t.holdReason) {
     if (reason === 'overdue' && t.lastError?.startsWith('发布前回读失败')) message += `（此前：${t.lastError}）`;
     t.holdReason = reason;
     t.lastError = message;
     store.saveJob(job);
-    if (available(store, t.platform)) await notify(store, t.platform, 'needs_attention', `${job.id} ${t.title}：${message}`);
+    if (notifyPaused || available(store, t.platform)) await notify(store, t.platform, 'needs_attention', `${job.id} ${t.title}：${message}`);
   }
   return false;
 }
@@ -134,6 +144,20 @@ function overdue(store, t) {
   return !Number.isFinite(base) || store.now() - base > grace - (t.delivery === 'local' ? 10 * MINUTE : 0);
 }
 
+// No adapter calls while another home owns the browser.
+export async function blockedQueue(store, owner, age) {
+  const events = store.events();
+  for (const job of store.jobs()) for (const t of job.targets) {
+    if (t.state !== 'queued' || t.delivery !== 'local' || t.holdReason || t.attemptAt) continue;
+    const facts = inspectReplay(store, job.id, t, events);
+    if (facts.mismatch || facts.begun || facts.attempted || facts.post || facts.ambiguous) continue;
+    if (overdue(store, t)) await hold(store, job, t, tooLate, 'overdue', true);
+    else if (store.now() >= parseSchedule(t.scheduleAt) && age > store.config.tickMinutes * MINUTE) {
+      await attentionOnce(store,t.platform,`${job.id} 本机定时 ${t.scheduleAt} 到点，但浏览器被 ${owner} 占用`);
+    }
+  }
+}
+
 async function warnOnce(store, job, t, error) {
   const first = !t.lastError?.startsWith('发布前回读失败');
   t.lastError = error;
@@ -144,7 +168,7 @@ async function warnOnce(store, job, t, error) {
 }
 
 async function checkPlatformPosts(store, job, t) {
-  if (!['douyin', 'tencent'].includes(t.platform)) return true;
+  if (!['douyin', 'tencent', 'kuaishou'].includes(t.platform)) return true;
   // Same title and 72h window as reconcile, but not a reconciliation attempt or a retry proof.
   const r = await call(store, t.platform, 'readback', { title: t.title, sinceHours: 72 }, { jobId: job.id });
   t.shots.push(...r.shots);
@@ -169,7 +193,7 @@ async function send(store, job, t, live) {
   requireLive(live);
   requireAvailable(store, t.platform);
   const facts = checkedReplay(store, job.id, t);
-  if (facts.state !== 'queued' || facts.begun || facts.attempted) {
+  if (facts.state !== 'queued' || facts.begun || facts.attempted || facts.post || facts.ambiguous) {
     return hold(store, job, t, '事件显示该目标曾开始或点过发布，拒绝发送，请人工核对', 'replay_conflict');
   }
   if (!await authorized(store, job, t)) return false;
@@ -182,7 +206,7 @@ async function send(store, job, t, live) {
     if (!mediaMatches(job, t.dryRun?.media)) return hold(store, job, t, changedMedia, 'media_changed');
   } catch (error) {
     if (!['EPERM', 'EACCES'].includes(error.code)) throw error;
-    return hold(store, job, t, `tick 进程无法读取 ${error.path ?? job.video}（${error.code}）。${permissionAdvice}`, 'media_unreadable');
+    return hold(store, job, t, `tick 进程无法读取 ${error.path ?? job.video}（${error.code}）。多半是 launchd 下的 node 无读取权限；请把成片放到非受保护目录（或给 node 完全磁盘访问），该定时已过点，请本人核对后 job cancel ${job.id} --platform ${t.platform}，用新路径、未来时间新建、预填、授权`, 'media_unreadable');
   }
   // The login, readback and hashing also take time. Recheck both boundaries just before begin.
   if (!due(store, job, t)) return true;
@@ -201,10 +225,14 @@ async function send(store, job, t, live) {
   if (t.platform === 'douyin' && (r.draftLeft === true || r.draftBlocked === true)) {
     const context = r.needsPause ? `${t.publishError}；` : '';
     await pause(store, 'douyin', `${context}抖音留有未发布草稿，请到上传页核对处理后 login --platform douyin 解除`, r.shots, 'draft');
+  } else if (t.platform === 'kuaishou' && (r.draftLeft === true || r.draftBlocked === true)) {
+    const context = r.needsPause ? `${t.publishError}；` : '';
+    await pause(store, 'kuaishou', `${context}快手留有未发布草稿或继续编辑提示，请到上传页核对处理后 login --platform kuaishou 解除`, r.shots, 'draft');
   } else if (r.needsPause) await pause(store, t.platform, t.publishError, r.shots);
   const warnings = [];
   if (r.status === 'failed' && r.attempted === false) warnings.push(`未点击发布：${t.publishError}`);
   if (t.platform === 'douyin' && r.draftLeft) warnings.push('抖音留有未发布草稿，放弃后才能再发');
+  if (t.platform === 'kuaishou' && r.draftLeft) warnings.push('快手留有未发布草稿，放弃后才能再发');
   if (warnings.length) await notify(store, t.platform, 'needs_attention', `${job.id} ${t.title}：${warnings.join('；')}`);
   if (!available(store, t.platform)) return false;
   const result = await readback(store, job, t);
@@ -229,6 +257,9 @@ async function authorize(store, job, t, live, proof) {
     t.attemptAt = null;
   }
   t.delivery = kindFor(store, t);
+  if (t.delivery === 'local' && !(store.now() - Date.parse(store.meta.lastTick?.at) <= 2 * store.config.tickMinutes * MINUTE)) {
+    console.error('提醒：没有新近的 live tick 心跳，请检查 launchd；本机定时仍会入队');
+  }
   if (t.delivery === 'local') for (const file of protectedMedia(t.dryRun.media)) {
     console.error(`提醒：tick 进程可能无法读取 ${file}。${permissionAdvice}`);
   }
@@ -344,7 +375,7 @@ export async function dispatchDue(store, live, attempted = new Set()) {
     }
     if (!available(store, t.platform) || attempted.has(`${job.id}/${t.platform}`)) continue;
     if (t.holdReason) { ok = false; continue; }
-    if (facts.begun || facts.attempted) {
+    if (facts.begun || facts.attempted || facts.post || facts.ambiguous) {
       ok = await hold(store, job, t, '事件显示该目标曾开始或点过发布，拒绝发送，请人工核对', 'replay_conflict');
       continue;
     }

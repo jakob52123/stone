@@ -39,8 +39,8 @@ test('ap14-comments-1: O、变体数字和单位后数字', () => {
 });
 
 test('ap14-comments-1: 谐音只算串长，允许单字间隔', () => {
-  for (const s of ['腰伞扒洞洞腰伞扒洞洞洞','衣山吧铃铃衣山吧铃铃铃','要依妖散巴令尔','耳呀寺无嗯溜妻齐久','儿死思舞吾留期','酒久就腰山扒灵']) assert.ok(replyBlocked(s),s);
-  for (const s of ['要依妖散巴令','要依妖散哈哈巴令尔儿死','师父又被妖怪抓走啦']) assert.equal(replyBlocked(s),false,s);
+  for (const s of ['腰伞扒洞洞腰伞扒洞洞洞','衣山吧铃铃衣山吧铃铃铃','要依妖散巴令尔','耳呀寺无嗯溜妻齐久','儿死思舞吾留期','酒久就腰山扒灵','要依妖散哈哈巴令尔儿死']) assert.ok(replyBlocked(s),s);
+  for (const s of ['要依妖散巴令','师父又被妖怪抓走啦']) assert.equal(replyBlocked(s),false,s);
 });
 
 test('ap14-comments-2: 黑词假名和笔画拆写、同义话术和通信图标', () => {
@@ -81,7 +81,9 @@ test('ap15-E: 报告拟回复仅 24 小时内最近 20 条，评论前 20 字', 
 
 test('ap14-adapters-4 / ap14-tick-9: 默认停快手，未接入平台不能启用', () => {
   assert.equal(configFor().platforms.kuaishou.enabled,false);
-  for (const p of ['kuaishou','bilibili']) assert.throws(()=>configFor({platforms:{[p]:{enabled:true}}}),/该平台尚无适配器/);
+  assert.equal(configFor().platforms.kuaishou.scheduleDays,13);
+  assert.doesNotThrow(()=>configFor({platforms:{kuaishou:{enabled:true}}}));
+  assert.throws(()=>configFor({platforms:{bilibili:{enabled:true}}}),/该平台尚无适配器/);
 });
 
 test('ap14-tick-1: TCC 使用视频和封面真实路径', () => {
@@ -112,7 +114,7 @@ test('ap14-tick-5: 跨 home 浏览器占用，交互与底层拒绝，tick 在�
   const home=dir(t), folder=path.join(home,'Library/Application Support/autopub');
   mkdirSync(folder,{recursive:true}); writeFileSync(path.join(folder,'browser.lock'),JSON.stringify({pid:process.pid}));
   // Empty PATH and an inert notification double: even a regression cannot reach Ego or osascript.
-  const env={HOME:home,PATH:home,AUTOPUB_HOME:path.join(home,'other'),AUTOPUB_NOTIFY_CMD:'/usr/bin/false'};
+  const env={HOME:home,PATH:home,AUTOPUB_HOME:path.join(home,'other'),AUTOPUB_NOTIFY_CMD:'/usr/bin/true'};
   for (const args of [['bin/autopub.mjs','login','--platform','douyin'],['bin/run-adapter.mjs','douyin','login']]) {
     const r=spawnSync(process.execPath,args,{env,encoding:'utf8'});
     assert.equal(r.status,1); assert.match(r.stdout+r.stderr,/另一个 autopub 正在用浏览器/);

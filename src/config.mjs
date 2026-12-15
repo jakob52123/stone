@@ -13,7 +13,7 @@ export const defaults = {
   replyMaxEmoji: 1,
   platforms: {
     douyin: { ...account, scheduleDays: 13, titleMax: 30, tagsMax: 5 },
-    kuaishou: { ...account, enabled: false, descMax: 500, tagsMax: 3 },
+    kuaishou: { ...account, enabled: false, scheduleDays: 13, descMax: 500, tagsMax: 3 },
     // AP-06: 31 days observed in December; the page checks the exact picker range.
     tencent: { ...account, scheduleDays: 31, titleMax: 16, shortTitleMin: 6, tagsMin: 5, tagsMax: 6 },
     xiaohongshu: { ...account, enabled: false, titleMax: 20, tagsMax: 10 },
@@ -72,5 +72,6 @@ export function configFor(overrides = {}) {
 
 export function readConfig(home) {
   const file = path.join(home, 'config.json');
-  return configFor(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {});
+  try { return configFor(existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}); }
+  catch (error) { if (error instanceof SyntaxError) error.message = `${file}: ${error.message}`; throw error; }
 }

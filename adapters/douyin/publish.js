@@ -6,7 +6,8 @@ const titleField = 'input[placeholder*="填写作品标题"]';
 const description = 'div.zone-container[contenteditable="true"]';
 const picker = 'input.semi-input[placeholder="日期和时间"]';
 const visibilityLabels = { public: '公开', private: '仅自己可见', friends: '好友可见' };
-const deadline = Date.now() + 13 * 60000;
+const cleanupLimit = (P.killAt ?? Infinity) - 60000;
+const deadline = Math.min(Date.now() + 13 * 60000, cleanupLimit);
 let attempted = false, uploaded = false, draftLeft = null, filled, evidence, accountPage, cleanupUntil;
 let scheduleRange = null, pickerZone = null, pickerValue = null;
 const videoInput = 'input[type=file][accept*="video"]';
@@ -340,7 +341,7 @@ async function readForm() {
 }
 
 async function openUpload() {
-  await gotoSafe(page, upload);
+  await gotoSafe(page, upload, cleanupUntil ?? deadline);
   await waitFor(() => page.evaluate(s => document.querySelectorAll(s).length === 1, videoInput), '视频上传控件', 45000);
   // 续编提示异步加载，不能在刚出现 file input 时判空。
   await sleep(1800);
@@ -385,7 +386,7 @@ async function verifyFreshAccount() {
   accountPage = await task.newPage();
   let nickname;
   try {
-    await gotoSafe(accountPage, home);
+    await gotoSafe(accountPage, home, deadline);
     const selector = 'button[class*="account-trigger-"] span[class^="name-"]';
     nickname = await waitFor(() => accountPage.evaluate(({ selector, home }) => {
       const names = document.querySelectorAll(selector);
@@ -500,7 +501,7 @@ try {
     if (uploaded && !attempted && e.accountMismatch) draftLeft = true;
     if (!handed && !needsUser && uploaded && !attempted && draftLeft === null) {
       draftLeft = true;
-      cleanupUntil = Math.max(deadline, Date.now() + 90000);
+      cleanupUntil = Math.min(cleanupLimit, Math.max(deadline, Date.now() + 90000));
       try {
         if (await page.evaluate(() => document.querySelector('.dy-creator-content-modal')?.innerText.includes('竖封面预览'))) {
           await check();

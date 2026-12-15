@@ -59,13 +59,47 @@ export function findDuplicate(store, job, targets, video) {
   return conflicts(store, job, Array.isArray(targets) ? targets : [targets], created?.allowDuplicate, video);
 }
 
-function conflicts(store, job, targets, grants, currentVideo) {
+// Missing snapshots are never proof that a previously recorded job is safe to repeat.
+export function missingJobs(store, jobs, events) {
+  const present = new Set(jobs.map(j => j.id)), missing = new Map();
+  const corrupt = new Set(store.meta.jobsCorrupt ?? []);
+  for (const e of events) {
+    if (!/^job-[\w-]+$/.test(e.jobId) || present.has(e.jobId)) continue;
+    const file = path.join(store.home, 'data/jobs', e.jobId + '.json');
+    const info = missing.get(e.jobId) ?? { file, corrupt:corrupt.has(file), platforms:new Set(), begun:new Set() };
+    if (e.type === 'created') {
+      info.created = e;
+      for (const p of Object.keys(e.titles ?? {})) info.platforms.add(p);
+    }
+    if (e.platform) info.platforms.add(e.platform);
+    if (e.type === 'transition' && e.event === 'begin') info.begun.add(e.platform);
+    missing.set(e.jobId, info);
+  }
+  return [...missing.values()].filter(x => x.created || x.begun.size || x.corrupt);
+}
+
+export function fileWarnings(store, jobs, events) {
+  return [...(store.meta.jobsCorrupt ?? []).map(f => `${f} 无法解析，请本人修复或移出`),
+    ...(store.meta.nonJobs ?? []).map(f => `data/jobs 有非任务文件 ${f}，请移出`),
+    ...missingJobs(store,jobs,events).filter(x=>!x.corrupt).map(x=>`事件对应的 ${x.file} 缺失（${[...x.platforms].join('、') || '平台未知'}），请从备份恢复`)];
+}
+
+function conflicts(store, job, targets, grants, currentVideo, creating = false) {
   const messages = [];
   const events = store.events();
-  const others = store.jobs().filter(old => old.id !== job.id);
+  const jobs = store.jobs(), others = jobs.filter(old => old.id !== job.id);
+  const missing = missingJobs(store, jobs, events);
   for (const target of targets) {
     checkedReplay(store, job.id, target, events);
     const video = currentVideo ?? target.dryRun?.media?.video ?? job.videoIdentity;
+    for (const x of missing) {
+      if (!x.platforms.has(target.platform)) continue;
+      const identity = x.created?.videoIdentity;
+      if ((creating && x.corrupt) || (identity ? identity.realpath === video?.realpath || identity.sha256 === video?.sha256 ||
+          x.created.titles?.[target.platform] === target.title : x.begun.has(target.platform) && (!x.corrupt || creating))) {
+        messages.push(`${x.file} 缺失或损坏，${target.platform} 按受保护冲突处理`);
+      }
+    }
     for (const old of others) {
       const prev = old.targets.find(t => t.platform === target.platform);
       if (!prev) continue;
@@ -112,9 +146,9 @@ export function createJob(store, spec, base, { allowDuplicate: requested } = {})
   }
   const allowDuplicate = Object.fromEntries(names.map(p => [p, true]));
   const job = { id: `job-${randomUUID()}`, createdAt: store.timestamp(), ...validated, videoIdentity, allowDuplicate };
-  const duplicate = conflicts(store, job, job.targets, allowDuplicate);
+  const duplicate = conflicts(store, job, job.targets, allowDuplicate, videoIdentity, true);
   if (duplicate) throw new Error(duplicate);
   store.saveJob(job);
-  store.event({ type: 'created', jobId: job.id, allowDuplicate });
+  store.event({ type: 'created', jobId: job.id, allowDuplicate, videoIdentity, titles:Object.fromEntries(job.targets.map(t=>[t.platform,t.title])) });
   return { ...job, warnings };
 }

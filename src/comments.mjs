@@ -62,9 +62,10 @@ async function warnOnce(store, platform, reason, message) {
   for (const [key, time] of Object.entries(warnings)) if (store.now() - time >= 6 * HOUR) delete warnings[key];
   const key = JSON.stringify([platform, reason, message]);
   if (Object.hasOwn(warnings, key)) return;
-  warnings[key] = store.now();
-  store.saveMeta();
-  await notify(store, platform, reason, message);
+  if ((await notify(store, platform, reason, message, {queue:false})).delivered) {
+    warnings[key] = store.now();
+    store.saveMeta();
+  }
 }
 
 function clearAiWarnings(store, platform) {
@@ -88,9 +89,10 @@ async function maintain(store, platform, mode, wait, escalations, local) {
   const rows = store.ledger();
   if (live && store.meta.ledgerCorrupt?.length) {
     if (!store.meta.ledgerNotified) {
-      store.meta.ledgerNotified = true;
-      store.saveMeta();
-      await notify(store, '全部平台', 'needs_attention', '评论台账损坏，需人工修复，已停止回复');
+      if ((await notify(store, '全部平台', 'needs_attention', '评论台账损坏，需人工修复，已停止回复', {queue:false})).delivered) {
+        store.meta.ledgerNotified = true;
+        store.saveMeta();
+      }
     }
     return false;
   }
@@ -103,14 +105,15 @@ async function maintain(store, platform, mode, wait, escalations, local) {
   if (!valid) return false;
   if (!live) console.log(`${platform} comments: ${result.comments.length} 条${result.partial ? '（读取不完整）' : ''}`);
   const seen = new Set(), retries = new Map(), perPost = new Map();
-  const recent = [];
+  const recent = [], draftAuthors = [];
   for (const row of rows) {
     if (row.platform !== platform) continue;
     if (row.status === 'retry') {
       if (row.mode === mode) retries.set(keyOf(row), row.failures);
       continue;
     }
-    if (row.mode === 'live' || row.mode === mode) seen.add(keyOf(row));
+    if (row.mode === 'live' || row.mode === mode || (mode === 'live' && row.mode === 'draft' && row.status !== 'drafted')) seen.add(keyOf(row));
+    if (mode === 'draft' && row.mode === 'draft' && row.status === 'drafted' && Date.parse(row.at) > store.now()-DAY) draftAuthors.push(row);
     if (row.mode === 'live' && ['sending', 'replied'].includes(row.status) && Date.parse(row.at) > store.now() - DAY) recent.push(row);
   }
   let { count, last } = quota(rows, platform, store.now());
@@ -131,6 +134,8 @@ async function maintain(store, platform, mode, wait, escalations, local) {
     const remaining = until - store.now();
     if (remaining <= 0) return 'deferred';
     const post = String(c.postId);
+    if (mode === 'draft' && ((store.roundDrafts ?? 0) >= store.config.commentsDailyLimit || perPost.get(post) >= 3 ||
+        draftAuthors.some(row => sameAuthor(row,c)) || recent.some(row => sameAuthor(row,c)))) continue;
     let ai = prefilter(c.text);
     if (!ai && mode !== 'draft' && count >= store.config.commentsDailyLimit) continue;
     if (!ai && recent.some(row => sameAuthor(row, c))) ai = { decision: 'skip', reason: '同一作者今日已回复' };
@@ -164,6 +169,9 @@ async function maintain(store, platform, mode, wait, escalations, local) {
     }
     if (mode === 'draft') {
       store.record({ ...entry, status: 'drafted', reply: ai.text });
+      perPost.set(post,(perPost.get(post) ?? 0)+1);
+      draftAuthors.push(entry);
+      store.roundDrafts = (store.roundDrafts ?? 0)+1;
       continue;
     }
     if (live && last) {

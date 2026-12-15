@@ -32,7 +32,7 @@ export async function runAdapter(platform, action, params = {}, { live = false, 
   }
   const limits = defaults.platforms[platform];
   if (action === 'publish' && limits) {
-    P.limits = { titleMax: limits.titleMax, tagsMax: limits.tagsMax };
+    P.limits = { titleMax: limits.titleMax, tagsMax: limits.tagsMax, descMax: limits.descMax };
     if (P.aiDeclared !== true) return { ok: false, status: 'failed', error: 'aiDeclared 必须为 true' };
   }
   if (action === 'publish' && limits?.shortTitleMin) {
@@ -51,12 +51,14 @@ export async function runAdapter(platform, action, params = {}, { live = false, 
   const body = await readFile(file, "utf8");
   const prelude = await readFile(path.join(ROOT, "adapters/_lib/prelude.js"), "utf8");
   const spaceName = `autopub ${platform} ${action}${P.jobId ? " " + P.jobId : ""}`;
-  const script = `const P = ${JSON.stringify(P)};\nconst SPACE_NAME = ${JSON.stringify(spaceName)};\n${prelude}\n${body}\n`;
+  const waitMs = platform === 'kuaishou' && action === 'publish' ? Math.max(timeoutMs, 30 * 60 * 1000) : timeoutMs;
   return browserLocked(() => new Promise((resolve) => {
+    P.killAt = Date.now() + waitMs;
+    const script = `const P = ${JSON.stringify(P)};\nconst SPACE_NAME = ${JSON.stringify(spaceName)};\n${prelude}\n${body}\n`;
     const child = spawn("ego-browser", ["nodejs"], { stdio: ["pipe", "pipe", "pipe"] });
     let out = "", err = "";
     let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, timeoutMs);
+    const timer = setTimeout(() => { timedOut = true; child.kill("SIGKILL"); }, waitMs);
     child.on("error", (error) => {
       clearTimeout(timer);
       resolve({ ok: false, status: "runner_error", error: error.message });

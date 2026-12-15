@@ -2,7 +2,7 @@ const task = await taskSpace(SPACE_NAME);
 const page = (await task.pages())[0];
 const shots = [];
 let deadline = Date.now() + 120000;
-let nearbyCursor = '0', estimatedMs = 0, typed = false;
+let nearbyCursor = '0', estimatedMs = 0, scannedPage = 0, typed = false;
 const diagnostics = { titleSeen:false, rows:0, authorHits:0, bodyHits:0, scrolls:0 };
 const contents = () => page.evaluate(selector => document.querySelector(selector)?.innerText.trim() ?? null, editor);
 const editor = '[class^="reply-content-"] [contenteditable="true"][placeholder^="回复 "]';
@@ -75,7 +75,7 @@ async function findRow(works, fullScan = false, fallback = false) {
       for (const row of data.rows) {
         if (!fullScan && row.id !== P.commentId) continue;
         if (!row.id || row.postId !== P.postId) throw new Error('评论身份不完整');
-        if (fullScan && row.id === P.commentId && !targetPage) {
+        if ((fullScan || fallback) && row.id === P.commentId && !targetPage) {
           targetPage = cursors.length;
           nearbyCursor = cursors[Math.max(0, targetPage - 4)];
         }
@@ -90,11 +90,13 @@ async function findRow(works, fullScan = false, fallback = false) {
   if (works) throw new Error('找不到目标作品');
   const hit = comments.get(P.commentId);
   if (!hit && nearby) return findRow(false, false, true);
-  if (!hit || hit.created * 1000 < cutoff) throw new Error('找不到目标评论');
+  if (!hit || (fullScan && hit.created * 1000 < cutoff)) throw new Error('找不到目标评论');
   if (!fullScan) return hit;
+  scannedPage = targetPage;
+  const compact = s => s?.replace(/[\s\p{Default_Ignorable_Code_Point}]/gu, '');
   estimatedMs = (Date.now() - started) / cursors.length * targetPage;
   for (const c of comments.values()) {
-    if (c !== hit && c.author?.trim() === hit.author?.trim() && c.body?.trim() === hit.body?.trim()) {
+    if (c !== hit && c.author?.trim() === hit.author?.trim() && compact(c.body) === compact(hit.body)) {
       throw new Error('同名同文评论，无法安全区分');
     }
   }
@@ -148,16 +150,14 @@ async function run() {
     if (!titleSeen || !matches.length) {
       if (open && titleSeen && !document.body.innerText.includes('没有更多评论')) {
         let list = rows[0]?.parentElement ?? document.querySelector('[class*="comment-list-"]');
-        while (list && list !== document.body) {
-          if (list.scrollHeight > list.clientHeight && /auto|scroll/.test(getComputedStyle(list).overflowY)) {
-            const before = list.scrollTop;
-            list.scrollTop += Math.max(1, Math.floor(list.clientHeight * 0.8));
-            stats.scrolled = list.scrollTop !== before;
-            break;
-          }
-          list = list.parentElement;
+        while (list && list !== document.body && !(list.scrollHeight > list.clientHeight && /auto|scroll/.test(getComputedStyle(list).overflowY))) list = list.parentElement;
+        if (!list || list === document.body) list = document.scrollingElement;
+        if (list) {
+          const before = list.scrollTop;
+          list.scrollTop = list.scrollHeight;
+          stats.scrolled = list.scrollTop !== before;
         }
-      }
+      } else if (open && titleSeen) throw new Error('没有更多评论，未找到目标评论');
       return stats;
     }
     // Inspect only the matched row and its React ancestors, never another row's props.
@@ -192,9 +192,9 @@ async function run() {
     if (result.scrolled) diagnostics.scrolls++;
     return result.found;
   }
-  try { await waitFor(() => locate(true), '目标评论'); }
+  try { await waitFor(() => locate(true), '目标评论', 15000 + 2000 * scannedPage); }
   catch (error) {
-    if (/超时/.test(error.message)) error.message += ` · ${JSON.stringify(diagnostics)}`;
+    if (/超时/.test(error.message)) error.message = `目标评论在页面上太靠后，未发送 · ${JSON.stringify(diagnostics)}`;
     throw error;
   }
   await waitFor(() => page.evaluate(({ editor, author }) => {
@@ -216,7 +216,9 @@ async function run() {
     await capture('cleared');
     return { ok: true, status: 'dry_run_filled', cidField: 'React memoizedProps.levelOneCid + id' };
   }
+  const recheckAt = Date.now();
   const current = await lookup();
+  if (Date.now() - recheckAt > 12000) throw new Error('目标评论位置变化，未发送');
   if (JSON.stringify(current) !== JSON.stringify(target) || await contents() !== P.text.trim()) throw new Error('发送前作品、评论或输入内容变化');
   await check();
   await checkDouyinNickname(page);
@@ -224,7 +226,10 @@ async function run() {
   assertLiveAllowed();
   attempted = true;
   // 页面上另有作品级「发送」，只允许与当前行内框、取消按钮同组的唯一发送控件。
-  await page.evaluate(({ editor, author, text }) => {
+  const receipt = await page.evaluate(({ editor, author, text }) => {
+    if (/login|passport|captcha/.test(location.pathname) ||
+        /扫码登录|扫码验证|扫码确认|验证码|登录抖音|请先登录|重新登录|短信验证|安全验证|身份验证|实名核验|实名认证|拖动滑块|^登录$/m.test(document.body?.innerText || '') ||
+        [...document.querySelectorAll('iframe[src*="captcha"],input[placeholder*="验证码"]')].some(e => e.getClientRects().length)) return { blocked:true };
     const field = document.querySelector(editor);
     if (!field || field.innerText.trim() !== text.trim() || field.getAttribute('placeholder')?.match(/^回复\s+(.+)：$/u)?.[1].trim() !== author.trim()) throw new Error('回复框变化');
     let group = field.parentElement;
@@ -235,6 +240,10 @@ async function run() {
     if (buttons.length !== 1 || buttons[0].closest(':disabled,[aria-disabled="true"]')) throw new Error('无法确定行内发送控件');
     buttons[0].click();
   }, { editor, author: target.author, text: P.text });
+  if (receipt?.blocked) {
+    attempted = false;
+    throw Object.assign(new Error('抖音要求登录或核验'), {needsUser:true});
+  }
   deadline = Date.now() + 25000;
   await waitFor(async () => {
     await sleep(1500);
@@ -242,7 +251,7 @@ async function run() {
       const after = await lookup();
       return after.owner === target.owner && after.own.includes(P.text);
     } catch (error) {
-      if (!/评论查询 HTTP 5\d\d|Failed to fetch|TimeoutError/.test(error.message)) throw error;
+      if (error.needsUser || humanControl(error) || /评论身份不完整|目标评论不可回复|回复操作超时/.test(error.message)) throw error;
       return false;
     }
   }, '作者回复回读', 25000);
@@ -291,6 +300,7 @@ try {
   }
 }
 if (result.status === 'needs_user' && typed && !attempted) result.reason += '；回复框留有未发送文字，请删除，勿点发送';
+if (result.status === 'needs_user' && attempted) result.reason = `已点击发送一次，请先到评论管理核对是否已回复，勿再点发送；${result.reason}`;
 emit({ ...result, attempted, diagnostics, shots });
 if (!handed) {
   if (result.status === 'needs_user') await task.handOff();

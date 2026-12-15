@@ -15,7 +15,7 @@ description: Claude 为账号主人把成片和制作卡变成多平台排期，
 
 ## 「把这条发了」
 
-1. `autopub status --json`、`autopub report`：按视频绝对路径和平台查重，看「要你处理」和登录状态。已有任务继续查状态，不能另建替身。建任务、预填、授权和发送时都检查同平台其他非 planned、非 cancelled 的同标题或同视频任务；抖音、视频号真上传前必查本账号近 72 小时作品，同标题不发。成片按期次用不同文件名导出，同路径覆盖或同内容改名都会判重。建任务的 `--allow-duplicate <平台>[,<平台>]` 只能放行本人确认的未开始并行任务，不能绕过 failed、可能已发或已验证的目标和平台预查。找出当前一期成片、制作卡或台词定稿，保留投稿人署名；多版不明、缺素材、账号或范围不清才问账号主人。
+1. `autopub status --json`、`autopub report`：按视频绝对路径和平台查重，看「要你处理」和登录状态。已有任务继续查状态，不能另建替身。建任务、预填、授权和发送时都检查同平台其他非 planned、非 cancelled 的同标题或同视频任务；抖音、视频号、快手真上传前必查本账号近 72 小时作品，同标题不发。成片按期次用不同文件名导出，同路径覆盖或同内容改名都会判重。建任务的 `--allow-duplicate <平台>[,<平台>]` 只能放行本人确认的未开始并行任务，不能绕过 failed、可能已发或已验证的目标和平台预查。找出当前一期成片、制作卡或台词定稿，保留投稿人署名；多版不明、缺素材、账号或范围不清才问账号主人。
 2. 不指定时刻，排下一次北京时间 `defaultPublishTime`（默认 12:00），不是立即发。执行：
 
    ```sh
@@ -23,8 +23,8 @@ description: Claude 为账号主人把成片和制作卡变成多平台排期，
    ```
 
    有封面才加 `--cover "$COVER"`。只要草稿加 `--dry-copy`，不会建任务，下一次会重新生成。需要固定人工稿或明确立即发，用单独的 `autopub job create --spec "$SPEC"`（立即为 `scheduleAt: null`）。
-3. 核对各端标题、正文、话题、定时方式、风险提示；最后一行 `job-…` 记为 `J`。快手和视频号首行、正文、话题合计限长；视频号标题不含 #/@，短标题过滤后须 6–16 字，两种模式均用正式短标题。AI 声明必须为 true。不把「通过 lint」当成画面合规，涉及仿冒、敏感真人、署名或权利不明先停下。失败不修改规则硬过。
-4. 已暂停的平台先按「什么时候停」处理，不直接跑 login。逐端 `autopub login --platform "$P"` 只读核对昵称；再 `autopub publish "$J" --platform "$P" --dry-run`，`autopub status "$J" --json` 查 `state=dry_run_ok`、`dryRun.filled`、`draftLeft=false`、`shots`。预填标题应为 `autopub-dryrun-<时间戳>`，另核正式标题、AI 声明、可见性、定时和话题。抖音、视频号只换 3:4 竖封面；传封面时必须由适配器回读到 `dryRun.filled.cover=custom`，读不到就不发，不能拿截图替代。带封面预填尚未跑通的平台不带封面真发，若用户要求封面则停下说明。抖音 `location` 必须为空、`sync` 为「不同时发布」、`account=ok`；视频号应为「不显示位置」或确认无位置。文案、参数摘要或媒体指纹不符需重新预填并重新授权。真站预填也会上传，开发验证仅限 `AUTOPUB_TEST_VIDEO` 指定的获准视频，先只读检查，每平台至多 5 次，任务规定更少时取更少。只可清理本次明确匹配的测试草稿。
+3. 核对各端标题、正文、话题、定时方式、风险提示；最后一行 `job-…` 记为 `J`。快手和视频号首行、正文、话题合计限长。快手只有作品描述：标题、换行、正文、` #话题`，话题连同正文里的 `#` 不超过 3，总长不超过 descMax（500）。定时最早约 1 小时、最晚 13 天（页面提示写 14 天），选择器显示浏览器本地时间，回读对不上或控件缺失则失败，不改成立即发布。不填地点，`location` 为空、`sync` 为「关闭」、`account=ok`，并取消「作品展示在同城页」，`sameCity=false`。上传若出现扫码验证，autopub 会通知本人（含北京时间截止时刻和截图路径）。请本人到电脑前打开 Ego Lite 的 `autopub kuaishou publish` 页，用登录通知所列昵称的快手 App 点「首页左上角 → 更多 → 扫一扫」，扫页面上的码。最多等 15 分钟，弹框消失后自动继续；超时或 runner 剩余时间不足即 `needs_user`，暂停快手、交接页面，先核对草稿，不要重发。继续编辑横幅要先核对描述再放弃，只放弃本次 `autopub-dryrun-` 草稿。视频号标题不含 #/@，短标题过滤后须 6–16 字，两种模式均用正式短标题。AI 声明必须为 true。不把「通过 lint」当成画面合规，涉及仿冒、敏感真人、署名或权利不明先停下。失败不修改规则硬过。
+4. 已暂停的平台先按「什么时候停」处理，不直接跑 login。逐端 `autopub login --platform "$P"` 只读核对昵称；再 `autopub publish "$J" --platform "$P" --dry-run`，`autopub status "$J" --json` 查 `state=dry_run_ok`、`dryRun.filled`、`draftLeft=false`、`shots`。预填标题应为 `autopub-dryrun-<时间戳>`，另核正式标题、AI 声明、可见性、定时和话题。抖音、视频号只换 3:4 竖封面；传封面时必须由适配器回读到 `dryRun.filled.cover=custom`，读不到就不发，不能拿截图替代。带封面预填尚未跑通的平台不带封面真发，若用户要求封面则停下说明。抖音 `location` 必须为空、`sync` 为「不同时发布」、`account=ok`；快手 `location` 必须为空、`sync` 为「关闭」、`account=ok`、`sameCity=false`；视频号应为「不显示位置」或确认无位置。文案、参数摘要或媒体指纹不符需重新预填并重新授权。真站预填也会上传，开发验证仅限 `AUTOPUB_TEST_VIDEO` 指定的获准视频，先只读检查，每平台至多 5 次，任务规定更少时取更少。只可清理本次明确匹配的测试草稿。
 5. **仅限已授权生产执行器**：对核实的 `dry_run_ok` 目标执行 `autopub publish "$J" --platform "$P" --live` 完成授权。`planned`、`dry_run_ok` 都不是已排队；launchd 的 `tick --live` 不会替它们授权。生产执行器未接通就报告卡点，不能在开发 shell 补开关。用 `autopub status "$J"` 报告各平台状态、北京时间和作品链接；只在 `verified_published` 才说已发布。
 
 ## 「明天中午发」
@@ -36,11 +36,11 @@ AT=$(node --input-type=module -e 'import { bj, DAY } from "./src/time.mjs"; cons
 autopub job create --video "$VIDEO" --card "$CARD" --at "$AT" --platforms douyin,tencent
 ```
 
-距现在 ≥2 小时 20 分且在平台上限内（抖音 13 天，视频号 31 天）通常显示 `native`，生产授权时重新计算，平台回读 `verified_scheduled` 才是定时成功。成片和封面放到 launchd 可读目录，避开文稿、桌面、下载和 `/Volumes`；`media_unreadable` 先核对 TCC 权限，换路径后取消旧目标、改时间新建并重新授权。`local` 是本机定时，授权后 `queued`，到点由在线电脑下一次 tick 发送；定时过期拒绝新授权。本机夏令时重复小时走 `local`。多平台本机定时按时间串行，预查回读失败下轮再试；迟到超过 20 分钟不再上传，超过 30 分钟不再点发布，不保证 30 分钟内公开。授权绑定账号和参数，变化需重做预填与授权。`overdue` 未开始时，本人核对后先 `autopub job cancel "$J" --platform "$P"` 取消被扣的一端，再改时间用 `job create … --platforms "$P"` 仅新建这一端，spec 也只保留这一端。通常只取消 planned、dry_run_ok 或无 attemptAt 的 queued，终态 cancelled，不需发布授权。进入 `needs_attention` 后请本人核对内容管理。即使过期也可 `autopub retry "$J" --platform "$P" --force` 只读检查晚到作品。只有事件中最后一次 begin 之后最后一条正式发布明确 failed 且 attempted=false，并能确认无点击、无命中、无歧义时，才可按上述步骤取消并改时间新建。任务文件和事件对不上，只隔离该目标。本人备份后对照平台、截图与 `events.jsonl`，以事件为准，补换行或有确证的缺失 `transition` 行，再用 status 核对；绝不能把 JSON 改回 queued 或 planned。立即发布中断超过 30 分钟或授权时间不明也不补发。原生定时读不到平台时间转人工。`verified_reviewing` 只表示审核中。
+距现在 ≥2 小时 20 分且在平台上限内（抖音 13 天，视频号 31 天）通常显示 `native`，生产授权时重新计算，平台回读 `verified_scheduled` 才是定时成功。成片和封面放到 launchd 可读目录，避开文稿、桌面、下载和 `/Volumes`；`media_unreadable` 先核对 TCC 权限，换路径后取消旧目标、改时间新建并重新授权。`local` 是本机定时，授权后 `queued`，到点由在线电脑下一次 tick 发送；定时过期拒绝新授权。本机夏令时重复小时走 `local`。多平台本机定时按时间串行，预查回读失败下轮再试；迟到超过 20 分钟不再上传，超过 30 分钟不再点发布，不保证 30 分钟内公开。授权绑定账号和参数，变化需重做预填与授权。`overdue` 未开始时，本人核对后先 `autopub job cancel "$J" --platform "$P"` 取消被扣的一端，再改时间用 `job create … --platforms "$P"` 仅新建这一端，spec 也只保留这一端。通常只取消 planned、dry_run_ok 或无 attemptAt 的 queued，终态 cancelled，不需发布授权。进入 `needs_attention` 后请本人核对内容管理。即使过期也可 `autopub retry "$J" --platform "$P" --force` 只读检查晚到作品。只有事件中最后一次 begin 之后最后一条正式发布明确 failed 且 attempted=false，并能确认无点击、无命中、无歧义时，才可按上述步骤取消并改时间新建。任务文件和事件对不上，只隔离该目标。本人先将整个 data 复制到 data 之外备份，不要移动任务或在 data/jobs 留副本。备份后对照平台、截图与 `events.jsonl`，以事件为准，补换行或有确证的缺失 `transition` 行，再用 status 核对；确认事件补齐后，唯一允许的原位改动是将残片整行替换为含实际 line 和 at 的 `events_repaired` JSON。绝不能把 JSON 改回 queued 或 planned。立即发布中断超过 30 分钟或授权时间不明也不补发。原生定时读不到平台时间转人工。`verified_reviewing` 只表示审核中。
 
 ## 「评论区怎么样」
 
-`config.commentsAutoReply` 默认 false：`tick --live` 读评论、AI 判断并硬过滤，只记拟稿（报告「AI 拟回复」），不为回复核登录、不预填、不发送、不占名额，转人工照常通知。`comments run --live` 拒绝，dry-run 不受影响。本人打开后，72 小时内未回复的评论会正常处理，不直接发送旧拟稿。
+`config.commentsAutoReply` 默认 false：`tick --live` 读评论、AI 判断并硬过滤，只记拟稿（报告「AI 拟回复」），不为回复核登录、不预填、不发送、不占名额，转人工照常通知。`comments run --live` 拒绝，dry-run 不受影响。关着时转人工的评论，打开后也不会自动回复；已跳过的不重判，72 小时内的合格拟稿重新判断，不直接发送旧稿。
 
 先 `autopub report`，看更新时间、今日回复数、疑似广告、要你处理和登录状态。需要最新情况时 `autopub comments run --platform "$P" --dry-run` 再 `autopub report`（逐端，省略平台会查全部已启用端）。这是预填预览，不是真回复。交互命令会占用全局锁和发送窗口，评论预填也要给本机任务让路；每个目标开始前检查，30 分钟内有可派发的本机定时到点或已到点时，拒绝发布预填、原生发布、立即发布和 live 重试，请稍后再试。评论让路时不记为已运行，不能当成没有新评论。结合 `data/comments/ledger.jsonl` 的 `mode/status` 区分模拟和实际，按平台概括代表性反馈、已回复和待处理，别把近 72 小时最多 20 条作品的样本说成全量。
 

@@ -17,9 +17,11 @@ async function noPrompts(page) {
   } catch (e) {} })();`;
   try { await page.cdp("Page.addScriptToEvaluateOnNewDocument", { source: src }); } catch (e) {}
 }
-async function gotoSafe(page, url) {
+async function gotoSafe(page, url, until) {
   await noPrompts(page);
-  try { await page.goto(url); }
+  const remaining = until == null ? undefined : until - Date.now() - 1500;
+  if (remaining <= 0) throw new Error('页面导航超时');
+  try { await page.goto(url, remaining == null ? undefined : { timeout: remaining }); }
   catch (e) { if (!String(e).includes("committed")) throw e; }
   await sleep(1500);
   return await page.url();

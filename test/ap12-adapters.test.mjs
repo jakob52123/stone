@@ -12,13 +12,17 @@ const fields = { title:'测试标题', aiDeclared:true, desc:'', tags:[], visibi
 // Execute the entire prelude and adapter, including the real gate, catch and emit. Only this
 // local fake page has simulated click controls; no browser, runner or environment grant.
 async function simulatePublish(platform, { late = false, takeover = false, blocked = false, expired = false, account = nickname, sync = '不同时发布', city = false, dry = false, cleanupFails = false,
-  failHome = false, timeout = false, resume = false, verifyUpload = false, copy = false, slowCleanup = false } = {}) {
+  failHome = false, timeout = false, resume = false, verifyUpload = false, copy = false, slowCleanup = false, slowGoto = false } = {}) {
   let uploads = 0, checks = 0, discarded = false, clicks = 0, handed = false, result, now = Date.now();
   const clock = class extends Date { static now() { return now; } };
   const trace = [];
   let leaves = 0;
   const page = {
-    cdp:noop, goto:noop, url:()=>'https://example.invalid/', close:noop, fill:noop, hover:noop, waitForFunction:noop,
+    cdp:noop, goto(url,options) {
+      if (!slowGoto || !uploads) return;
+      trace.push('slow-goto'); now += Math.min(40000,options.timeout);
+      if (options.timeout < 40000) throw Error('navigation timeout');
+    }, url:()=>'https://example.invalid/', close:noop, fill:noop, hover:noop, waitForFunction:noop,
     screenshot({path}) { trace.push('upload:' + path.split('/').pop()); },
     keyboard:{press:noop,insertText:noop}, setInputFiles() { uploads++; if (late) now += 60000; if (timeout) now += 780000; },
     click(sel) { if (sel.includes('give-up-')) trace.push('give-up'); if (sel.includes('name="发布"')) clicks++; if (sel.includes('内容管理')) { discarded = true; if (cleanupFails) throw Error('清理失败'); } },
@@ -65,6 +69,7 @@ async function simulatePublish(platform, { late = false, takeover = false, block
   }), finish:noop, handOff() { handed = true; } };
   const params = { ...fields, mode:'live', allowLive:true, expectedNickname:nickname, platform,
     platformExtra:{ shortTitle:'正式短标题示例' }, video:fileURLToPath(import.meta.url), limits:{ titleMax:30,tagsMax:5 }, notAfter:now+10000 };
+  if (slowGoto) params.killAt = now + 900000;
   if (expired) params.notAfter = now - 1;
   if (copy) params.desc = '看完测试标题 请注意身份验证';
   if (failHome || (platform === 'tencent' && account !== nickname)) Object.assign(params,{action:'publish',shotDir:fileURLToPath(new URL('.', import.meta.url))});
@@ -72,7 +77,7 @@ async function simulatePublish(platform, { late = false, takeover = false, block
   if (dry) Object.assign(params,{mode:'dry-run',allowLive:false,title:'autopub-dryrun-1234567890'});
   const run = new AsyncFunction('P','SPACE_NAME','taskSpace','console','Date','setTimeout','document','location',source('_lib/prelude')+'\n'+source(`${platform}/publish`));
   await run(params,'offline',()=>task,{ log:s=>{ result=JSON.parse(s.slice('AUTOPUB_RESULT '.length)); } },clock,(cb,ms)=>{now+=ms;cb();},doc,{pathname:'/'});
-  return { clicks, handed, result, uploads, checks, discarded, trace, leaves };
+  return { clicks, handed, result, uploads, checks, discarded, trace, leaves, now, killAt:params.killAt }; 
 }
 
 for (const platform of ['douyin','xiaohongshu','tencent']) {
@@ -326,17 +331,23 @@ test('ap14-adapters-5: 视频号首页昵称错误，关闭后在编辑页 guard
   assert.deepEqual(r.trace.slice(i+1),['upload:check','upload:tencent-publish-error.png']);
 });
 
-for (const [size,delay,expected,pos=0,flaky=false] of [[2000,200,'failed'],[2000,550,'failed'],[1200,300,'replied'],
-  [1400,300,'failed',700],[1400,300,'failed',1300],[1400,50,'replied',700],[30,300,'replied',0,true]]) {
-  test(`ap13-comments-2 / ap13-comments-2-reopen: ${size} 条每页延迟 ${delay}ms，目标 ${pos}，502=${flaky}`, async () => {
+for (const [size,delay,expected,pos=0,flaky=false,scenario=''] of [[2000,200,'failed'],[2000,550,'failed'],[1200,300,'replied'],
+  [1400,300,'failed',700],[1400,300,'failed',1300],[1400,50,'replied',700],[30,300,'replied',0,true],
+  ...['HTTP 429','评论查询失败 8',"Unexpected token '<'",'评论分页不完整','signal timed out'].map(e=>[30,300,'replied',0,e,'ap13-comments-2-reopen-reopen']),
+  [30,300,'replied',0,false,'ap13-comments-2-reopen-reopen 72h'],[600,300,'failed',450,false,'ap13-comments-2-reopen-reopen shift'],
+  [30,300,'needs_user',0,false,'ap15-adapters-3 hover'],[30,300,'needs_user',0,false,'ap15-adapters-3 after']]) {
+  test(`ap13-comments-2 / ap13-comments-2-reopen: ${size} 条每页延迟 ${delay}ms，目标 ${pos}，回读错误=${flaky} ${scenario}`, async () => {
     let now = Date.now(), pages = 0, sent = 0, value = '', failedOnce = false;
     const cursors=[];
     const clock = class extends Date { static now() { return now; } };
     const row = {id:'11',postId:'9',author:'读者',uid:'2',body:'打卡',created:now/1000,replies:[]};
+    let verified=false;
+    if (scenario.endsWith('72h')) row.created -= 72*3600-3;
+    const document={body:{get innerText(){return verified?'安全验证':'';}},querySelectorAll:()=>[]};
     const page = {
       cdp:noop, goto:noop, url:noop, click:noop, waitForFunction:noop,
       // End the pre-send check just inside 120 s; the reply needs a fresh readback budget.
-      hover() { if (size === 1200) now += 81000; },
+      hover() { if (size === 1200) now += 81000; if(scenario.endsWith('hover')) verified=true; },
       keyboard:{insertText(text) { value=text; }},
       evaluate(fn,arg) {
         if (fn.name==='locateRow') return {found:true,titleSeen:true,rows:1,authorHits:1,bodyHits:1};
@@ -345,43 +356,49 @@ for (const [size,delay,expected,pos=0,flaky=false] of [[2000,200,'failed'],[2000
           pages++; now += delay;
           const offset = Number(arg.cursor);
           cursors.push(offset);
-          if (sent && flaky && !failedOnce) { failedOnce=true; throw Error('评论查询 HTTP 502'); }
-          const rows = Array.from({length:10},(_,i)=>i+offset === pos ? row : {...row,id:String(100+i+offset),body:String(i+offset)});
-          return {rows,more:offset+10<size,cursor:String(offset+10)};
+          if (sent && flaky && !failedOnce) { failedOnce=true; throw Error(flaky===true?'评论查询 HTTP 502':flaky); }
+          const rows = Array.from({length:10},(_,i)=>i+offset === pos + (value && scenario.endsWith('shift') ? 260 : 0) ? row : {...row,id:String(100+i+offset),body:String(i+offset)});
+          return {rows,more:offset+10<size+(value && scenario.endsWith('shift') ? 260 : 0),cursor:String(offset+10)};
         }
-        if (String(fn).includes('captcha')) return false;
+        if (arg?.editor && arg.text && verified) return fn(arg);
+        if (String(fn).includes('captcha') && !arg?.text) return verified;
         if (String(fn).includes('names.length === 1')) return nickname;
         if (typeof arg === 'string' && arg.includes('contenteditable')) return value;
         if (arg?.editor && arg.text) {
-          sent++; row.replies.push({uid:'1',text:value});
+          sent++; if(scenario.endsWith('after')) verified=true; row.replies.push({uid:'1',text:value});
         }
         return true;
       },
     };
-    const task = {pages:()=>[page],finish:noop};
+    const task = {pages:()=>[page],finish:noop,handOff:noop};
     let result;
-    const run = new AsyncFunction('P','SPACE_NAME','taskSpace','console','Date','setTimeout',source('_lib/prelude')+'\n'+source('douyin/reply'));
+    const run = new AsyncFunction('P','SPACE_NAME','taskSpace','console','Date','setTimeout','document','location',source('_lib/prelude')+'\n'+source('douyin/reply'));
     await run({mode:'live',allowLive:true,expectedNickname:nickname,postId:'9',commentId:'11',text:'谢谢'},'offline',()=>task,
-      {log:s=>{result=JSON.parse(s.slice('AUTOPUB_RESULT '.length));}},clock,(cb,ms)=>{now+=ms;cb();});
+      {log:s=>{result=JSON.parse(s.slice('AUTOPUB_RESULT '.length));}},clock,(cb,ms)=>{now+=ms;cb();},document,{pathname:'/'});
     assert.equal(result.status,expected, JSON.stringify(result));
-    if (expected === 'failed') {
-      assert.equal(result.error,pos?'目标评论太靠后，未发送':'评论过多，未发送'); assert.equal(sent,0); assert.ok(pages<=150);
+    if(expected==='needs_user') {
+      assert.equal(result.attempted,scenario.endsWith('after')); assert.equal(sent,Number(result.attempted));
+      if(sent) assert.match(result.reason,/勿再点发送/);
+    } else if (expected === 'failed') {
+      assert.equal(result.error,scenario.endsWith('shift')?'目标评论位置变化，未发送':pos?'目标评论太靠后，未发送':'评论过多，未发送'); assert.equal(sent,0); assert.ok(pages<=150);
       if (delay>500) assert.ok(pages<120);
     } else {
       assert.equal(sent,1);
       if (pos) assert.deepEqual(cursors.slice(size/10),[670,680,690,700,670,680,690,700]);
-      else assert.equal(pages,size/10+2+Number(flaky));
+      else assert.equal(pages,size/10+2+Number(!!flaky));
     }
   });
 }
 
-async function commentFixture({ duplicate, props, age = 0, multiline = false, scroll=false, missing=false, verify=false, stuck=false }) {
+async function commentFixture({ duplicate, props, age = 0, multiline = false, scroll=false, missing=false, verify=false, stuck=false, spaced=false, depth=0 }) {
   const clicks = [];
   const row = {id:'11',postId:'9',author:'读者',uid:'2',body:'打卡',created:Date.now()/1000,replies:[]};
   const parentElement = { ...props, scrollHeight:500,clientHeight:100,scrollTop:0,querySelector:()=>({innerText:row.author.trim()}),
     querySelectorAll:()=>[{innerText:'回复',click:()=>clicks.push('回复')}] };
   if (multiline) row.body = '第一行\r\n第二行';
   if (scroll) row.author=' 读者 ';
+  let scrolls=0;
+  if (depth) Object.defineProperty(parentElement,'scrollTop',{get:()=>scrolls,set(value){assert.equal(value,parentElement.scrollHeight);scrolls++;}});
   const text = {parentElement,cloneNode() {
     let br = '';
     return {
@@ -391,7 +408,7 @@ async function commentFixture({ duplicate, props, age = 0, multiline = false, sc
   }};
   const document = {body:{get innerText(){return '选择作品 测试作品'+(verify && value?'安全验证':'');}},querySelectorAll(s) {
     if (s.startsWith('button')) return [{getAttribute:()=> '选择作品 测试作品',getClientRects:()=>[{}],click:noop}];
-    return s.includes('comment-content') && !missing && (!scroll || parentElement.scrollTop) ? [text] : [];
+    return s.includes('comment-content') && !missing && (!scroll || parentElement.scrollTop >= (depth || 1)) ? [text] : [];
   }};
   let value = '', handed=false;
   document.querySelector=()=>parentElement;
@@ -400,7 +417,8 @@ async function commentFixture({ duplicate, props, age = 0, multiline = false, sc
     if (arg?.editor) return value === '';
     if (typeof arg === 'string' && arg.includes('contenteditable')) return value;
     if (arg?.works) return {rows:[{id:'9',owner:'1',title:scroll?' 测试\n作品 ':'测试作品'}]};
-    if (arg?.works === false) return arg.cursor === '0' ? {rows:[row],more:duplicate,cursor:'10'} : {rows:[{...row,id:'12',created:row.created-age*3600}],more:false};
+    if (depth && arg?.works===false) { const i=Number(arg.cursor); return {rows:[i===depth?row:{...row,id:'x'+i,body:'其他'+i}],more:i<depth,cursor:String(i+1)}; }
+    if (arg?.works === false) return arg.cursor === '0' ? {rows:[row],more:duplicate,cursor:'10'} : {rows:[{...row,id:'12',body:spaced?'打 \n卡':row.body,created:row.created-age*3600}],more:false};
     return fn(arg);
   }};
   const task = {pages:()=>[page],finish:noop,handOff(){handed=true;}};
@@ -414,6 +432,16 @@ async function commentFixture({ duplicate, props, age = 0, multiline = false, sc
   return {result, clicks, value, handed};
 }
 const props={__reactProps$test:{levelOneCid:'11',id:'11'}};
+test('ap15-adapters-2: 第 51 页懒加载，滚动超过 15 秒仍按 cid 预填',async()=>{
+  const r=await commentFixture({props,depth:50,scroll:true,multiline:true}); assert.equal(r.result.status,'dry_run_filled',JSON.stringify(r.result)); assert.equal(r.result.diagnostics.scrolls,50);
+});
+test('ap15-adapters-6: 接口正文只差内部空白也不打开回复框',async()=>{
+  const r=await commentFixture({props,duplicate:true,spaced:true}); assert.match(r.result.error,/同名同文/); assert.deepEqual(r.clicks,[]);
+});
+test('ap15-adapters-4: 临近硬截止时每次导航 40 秒，先返回清理结果',async()=>{
+  const r=await simulatePublish('douyin',{timeout:true,slowGoto:true,slowCleanup:true});
+  assert.ok(r.trace.includes('slow-goto')); assert.ok(r.now<r.killAt); assert.equal(typeof r.result.draftLeft,'boolean'); assert.equal(r.result.attempted,false);
+});
 test('ap14-adapters-1: 滚动后匹配块元素多行、零宽、标题空格及昵称空白', async()=>{
   const r=await commentFixture({props,scroll:true,multiline:true});
   assert.equal(r.result.status,'dry_run_filled',JSON.stringify(r.result));
@@ -428,6 +456,30 @@ for (const stuck of [false,true]) test(`ap14-adapters-3: 抖音交接前清空�
   const r=await commentFixture({props,verify:true,stuck});
   assert.ok(r.handed); assert.equal(r.result.attempted,false); assert.equal(r.value,stuck?'谢谢':'');
   assert.equal(r.result.reason.includes('勿点发送'),stuck);
+});
+for(const scenario of ['重新加载','昵称变化','按钮不唯一','回执丢失']) test(`ap15-adapters-5: 视频号发送回调 ${scenario}`,async()=>{
+  let result;
+  const feed={objectId:'p',exportId:'e',commentList:[{commentId:'c',isAuthor:0,replyList:[]}]};
+  const row={offsetWidth:1,contains:()=>false,getAttribute:()=> 'c',querySelectorAll:s=>s.startsWith('textarea')?[{offsetWidth:1,value:'谢谢'}]:[]};
+  const list={__vue__:{},querySelectorAll:()=>[row]};
+  const vm={loading:scenario==='重新加载',$parent:{commentFeeds:[feed],$parent:{$parent:{currentExportId:'e'}}}};
+  const shadow={querySelector(s){
+    if(s==='.feeds-container') return {__vue__:vm,querySelectorAll:()=>[{classList:{contains:()=>true}}]};
+    if(s.includes('scroll-list')) return list;
+    if(s==='.user-nickname') return {innerText:scenario==='昵称变化'?'另一个':nickname};
+  },querySelectorAll:()=>[]};
+  const doc={body:{innerText:''},querySelector:s=>s==='wujie-app'?{shadowRoot:shadow}:null,querySelectorAll:()=>[]};
+  const page={goto:noop,url:noop,keyboard:{insertText:noop},evaluate(fn,arg){
+    if(arg.step==='account') return nickname;
+    if(arg.step!=='send') return true;
+    if(scenario==='回执丢失') throw Error('transport');
+    return fn(arg);
+  }};
+  const run=new AsyncFunction('P','SPACE_NAME','taskSpace','console','setTimeout','document','location',source('_lib/prelude')+'\n'+source('tencent/reply'));
+  await run({mode:'live',allowLive:true,expectedNickname:nickname,postId:'p',commentId:'c',text:'谢谢'},'offline',()=>({pages:()=>[page],finish:noop}),
+    {log:s=>{result=JSON.parse(s.slice('AUTOPUB_RESULT '.length));}},cb=>cb(),doc,{pathname:'/'});
+  assert.equal(result.attempted,scenario==='回执丢失'); assert.equal(result.status,result.attempted?'unknown':'failed');
+  assert.equal(!!result.accountMismatch,scenario==='昵称变化');
 });
 test('ap14-adapters-3: 视频号交接前全选删除、回读再取消',async()=>{
   const steps=[]; let value='',result;

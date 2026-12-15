@@ -180,6 +180,10 @@ test('core-lock-1: 上次开机的活 PID 和过期 reap claim 一并回收', as
 test('core-lock-1: 本次开机仍存活的超时锁不抢占，仅通知一次', async t => {
   const home = temp(t), file = path.join(home, 'data/autopub.lock');
   fake(t, home);
+  // Test successful delivery deduplication, not a desktop banner.
+  const prior = process.env.AUTOPUB_NOTIFY_CMD;
+  process.env.AUTOPUB_NOTIFY_CMD = '/usr/bin/true';
+  t.after(() => { if (prior == null) delete process.env.AUTOPUB_NOTIFY_CMD; else process.env.AUTOPUB_NOTIFY_CMD = prior; });
   await locked(home, async () => {
     const owner = JSON.parse(readFileSync(file));
     writeFileSync(file, JSON.stringify({ ...owner, startedAt:new Date(Date.now() - 2 * HOUR).toISOString() }));

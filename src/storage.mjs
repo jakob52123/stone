@@ -7,7 +7,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { HOUR, MINUTE } from './time.mjs';
 import { notify } from './notify.mjs';
 
-const json = file => JSON.parse(readFileSync(file, 'utf8'));
+const json = file => {
+  try { return JSON.parse(readFileSync(file, 'utf8')); }
+  catch (e) { if (e instanceof SyntaxError) e.message = `${file}: ${e.message}`; throw e; }
+};
 const mkdir = dir => mkdirSync(dir, { recursive: true, mode: 0o700 });
 const writeOptions = { mode: 0o600, flush: true };
 
@@ -59,7 +62,8 @@ async function warnLocked(lock, ino) {
   catch (e) { if (e.code === 'EEXIST') return; throw e; }
   // Never open/mutate the lock owner's runtime.json. Append only the notification event.
   const event = eventWriter(path.dirname(path.dirname(lock)));
-  await notify({ event }, 'autopub', 'needs_attention', '全局锁已占用超过 1 小时，请人工检查');
+  const result = await notify({ event }, 'autopub', 'needs_attention', '全局锁已占用超过 1 小时，请人工检查');
+  if (!result.delivered) rmSync(`${lock}.warn-${ino}`, { force:true });
 }
 
 function alive(pid) {
@@ -120,7 +124,9 @@ export async function browserLocked(work) {
     });
   } catch (error) {
     if (acquired || (error.message !== 'autopub 全局锁已占用' && error.code !== 'EEXIST')) throw error;
-    throw Object.assign(new Error('另一个 autopub 正在用浏览器，请稍后再试'), { code: 'BROWSER_BUSY' });
+    let owner;
+    try { owner = json(file); } catch { /* owner may already have released the lock */ }
+    throw Object.assign(new Error('另一个 autopub 正在用浏览器，请稍后再试'), { code: 'BROWSER_BUSY', owner });
   }
 }
 
@@ -200,8 +206,28 @@ export function openStore(home, now = Date.now) {
       append(ledger, { at: new Date(now()).toISOString(), ...row });
     },
     saveJob: job => save(fileFor(job.id), job),
-    job: id => json(fileFor(id)),
-    jobs: () => readdirSync(jobs).filter(s => s.endsWith('.json')).sort().map(s => json(path.join(jobs, s))),
+    job(id) {
+      const job = json(fileFor(id));
+      if (job?.id !== id) throw new Error(`${fileFor(id)} 与任务 id 不符`);
+      return job;
+    },
+    jobs() {
+      const valid = [], jobsCorrupt = [], nonJobs = [];
+      for (const name of readdirSync(jobs).sort()) {
+        const file = path.join(jobs, name);
+        if (!/^job-[A-Za-z0-9_-]+\.json$/.test(name)) { nonJobs.push(file); continue; }
+        try {
+          const job = json(file);
+          if (`${job?.id}.json` !== name) nonJobs.push(file);
+          else if (!Array.isArray(job.targets)) jobsCorrupt.push(file);
+          else valid.push(job);
+        } catch { jobsCorrupt.push(file); }
+      }
+      if ([['jobsCorrupt', jobsCorrupt], ['nonJobs', nonJobs]].some(([k,v]) => JSON.stringify(meta[k] ?? []) !== JSON.stringify(v))) {
+        Object.assign(meta,{ jobsCorrupt, nonJobs }); save(runtime, meta);
+      }
+      return valid;
+    },
     report: text => atomic(path.join(data, 'report.md'), text),
     shotDir() {
       const dir = path.join(shots, `${now()}-${randomUUID()}`);

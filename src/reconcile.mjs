@@ -17,7 +17,7 @@ export function change(store, job, target, event, proof) {
 export function rememberPublish(t, r) {
   if (attemptedPublish(r)) t.attempted = true;
   t.submitEvidence = r.evidence ?? null;
-  if (t.platform === 'douyin') t.liveDraftLeft = r.draftBlocked === true || r.draftLeft === true;
+  if (t.platform === 'douyin' || t.platform === 'kuaishou') t.liveDraftLeft = r.draftBlocked === true || r.draftLeft === true;
   t.publishError = t.lastError = r.status === 'submitted'
     ? `适配器曾确认已提交：${r.evidence?.message || r.evidence?.id || r.evidence?.url || '无详情'}`
     : r.reason || r.error || '发布结果不明，等待对账';

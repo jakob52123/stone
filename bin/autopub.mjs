@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -9,12 +9,13 @@ import { createJob } from '../src/jobs.mjs';
 import { readConfig } from '../src/config.mjs';
 import { draftPlan, previewPlan } from '../src/plan.mjs';
 import { preview } from '../src/launchd.mjs';
-import { publish, retry } from '../src/publish.mjs';
+import { notify, retryNotifications } from '../src/notify.mjs';
+import { publish, retry, retryAdvice } from '../src/publish.mjs';
 import { change, recover, reconcile } from '../src/reconcile.mjs';
 import { health, statusLine, writeReport } from '../src/report.mjs';
 import { checkedReplay } from '../src/state.mjs';
 import { browserLocked, locked, openStore } from '../src/storage.mjs';
-import { heartbeat, tick, tickError } from '../src/tick.mjs';
+import { browserBusy, heartbeat, tick, tickError } from '../src/tick.mjs';
 
 const help = `autopub · 时间均为北京时间 Asia/Shanghai
   autopub job create --video <mp4> --card <制作卡或台词稿.md> [--at "YYYY-MM-DD HH:MM"]
@@ -30,6 +31,7 @@ const help = `autopub · 时间均为北京时间 Asia/Shanghai
   autopub tick [--live]
   autopub status [job] [--json]
   autopub report
+  autopub notify --test
   autopub launchd install --print
 --live 必须同时将 AUTOPUB_ALLOW_LIVE 设为 1；不带 --live 的 tick 不发送，retry 仅对账检查。
 login 只核对昵称，不代为登录。`;
@@ -37,7 +39,7 @@ login 只核对昵称，不代为登录。`;
 function parse(args) {
   const { positionals, values, tokens } = parseArgs({ args, allowPositionals: true, tokens: true, options: {
     spec: { type: 'string' }, platform: { type: 'string' }, live: { type: 'boolean' }, 'dry-run': { type: 'boolean' },
-    force: { type: 'boolean' }, json: { type: 'boolean' }, print: { type: 'boolean' },
+    test: { type: 'boolean' }, force: { type: 'boolean' }, json: { type: 'boolean' }, print: { type: 'boolean' },
     video: { type: 'string' }, card: { type: 'string' }, at: { type: 'string' },
     platforms: { type: 'string' }, cover: { type: 'string' }, 'dry-copy': { type: 'boolean' }, 'allow-duplicate': { type: 'string' },
   } });
@@ -46,7 +48,7 @@ function parse(args) {
   const command = cancel ? 'cancel' : cmd, arg = cancel ? id : sub;
   const allowed = {
     cancel: ['platform'], job: ['spec', 'video', 'card', 'at', 'platforms', 'cover', 'dry-copy', 'allow-duplicate'], publish: ['platform', 'dry-run', 'live'], reconcile: [], retry: ['platform', 'force', 'live'],
-    comments: ['platform', 'dry-run', 'live'], login: ['platform'], tick: ['live'], status: ['json'], report: [], launchd: ['print'],
+    comments: ['platform', 'dry-run', 'live'], login: ['platform'], tick: ['live'], status: ['json'], report: [], notify:['test'], launchd: ['print'],
   };
   const invalid = () => { throw new Error('命令或参数错误，请查看 autopub --help'); };
   if (!Object.hasOwn(allowed, command) || (cancel ? positionals.length !== 3 || !values.platform : command === 'cancel' || positionals.length > 2) ||
@@ -57,6 +59,7 @@ function parse(args) {
     if (arg !== 'create' || ('allow-duplicate' in values && !/^[a-z]+(?:,[a-z]+)*$/.test(values['allow-duplicate']))) invalid();
     if ('spec' in values ? !values.spec || Object.keys(values).some(k => !['spec', 'allow-duplicate'].includes(k)) : !values.video || !values.card) invalid();
   }
+  if (command === 'notify' && (!values.test || arg)) invalid();
   if (command === 'comments' && arg !== 'run') invalid();
   if (command === 'launchd' && (arg !== 'install' || !values.print)) invalid();
   if (['publish', 'retry'].includes(command) && !arg) invalid();
@@ -72,6 +75,11 @@ function parse(args) {
 async function execute(store, command, arg, options, plan) {
   const { live, platform } = options;
   switch (command) {
+    case 'notify': {
+      const {command,banner,delivered} = await notify(store,'autopub','test','通知投递测试',{queue:false});
+      console.log(JSON.stringify({command,banner,delivered}));
+      return delivered;
+    }
     case 'job': {
       const spec = plan ? previewPlan(plan, store.config, store.now()) : JSON.parse(readFileSync(options.spec, 'utf8'));
       const base = plan ? process.cwd() : path.dirname(path.resolve(options.spec));
@@ -97,7 +105,7 @@ async function execute(store, command, arg, options, plan) {
         const t = job.targets.find(t => t.platform === platform);
         if (t.state === 'needs_attention') console.log(checkedReplay(store, job.id, t).attempted
           ? '该目标点过发布，只能回读核对，不能重发；请到内容管理核实'
-          : '本次 readback 确认空列表，未发送；live 时必须重新确认。');
+          : t.holdReason ? retryAdvice(job,t) : '本次 readback 确认空列表，未发送；live 时必须重新确认。');
       }
       return ok;
     }
@@ -129,7 +137,7 @@ export async function main(args) {
   try {
     await run(args, home, async (error, store, now) => {
       handled = true;
-      await tickError(home, error, store, now, true);
+      await tickError(home, error, store, now, true, args.includes('--live'));
     });
   } catch (error) {
     if (args[0] === 'tick' && !handled && !(process.env.AUTOPUB_RUNNER && !process.env.AUTOPUB_HOME)) {
@@ -166,7 +174,10 @@ async function run(args, home, onTickError) {
     let store;
     try {
       store = openStore(home, now);
-      if (scheduled) heartbeat(store, null);
+      if (scheduled) {
+        heartbeat(store, options.live, null);
+        await retryNotifications(store);
+      }
       recover(store);
       const work = () => execute(store, command, arg, options, plan);
       const needsBrowser = ['publish','retry','reconcile','comments','login','tick'].includes(command);
@@ -176,13 +187,15 @@ async function run(args, home, onTickError) {
       } catch (error) {
         if (!scheduled || error.code !== 'BROWSER_BUSY') throw error;
         store.event({ type:'tick_skipped', message:error.message });
-        heartbeat(store, false, error.message);
+        await browserBusy(store, error, options.live);
+        heartbeat(store, options.live, false, error.message);
         writeReport(store);
         return;
       }
       if (scheduled) {
-        heartbeat(store, ok, ok ? null : '有操作未确认成功，请核对报告');
+        heartbeat(store, options.live, ok, ok ? null : '有操作未确认成功，请核对报告');
         writeReport(store);
+        if (ok) rmSync(path.join(home,'data/tick-error.json'),{force:true});
       }
       if (!ok) {
         process.exitCode = 1;

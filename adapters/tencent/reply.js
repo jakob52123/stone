@@ -12,6 +12,7 @@ async function inspect(step, clearingForHandoff = false) {
     attempted = true;
   }
   return page.evaluate(({ step, postId, commentId, text, account, clearingForHandoff }) => {
+    function inspectRow() {
     const d = document.querySelector('wujie-app')?.shadowRoot;
     const cleanup = clearingForHandoff && ['clear','empty','cancel'].includes(step);
     if (!cleanup && [document, d].some(root => root?.querySelector('iframe[src*="captcha" i],iframe[src*="verify" i]')?.offsetWidth)) return { reason: '需要人工验证' };
@@ -112,7 +113,17 @@ async function inspect(step, clearingForHandoff = false) {
       } else field.select();
       return d.activeElement === field;
     }
-    if (step === 'send') action(['发送', '发表回复']).click();
+    if (step === 'send') return action(['发送', '发表回复']);
+    return true;
+    }
+    if (step !== 'send') return inspectRow();
+    let button;
+    try {
+      button = inspectRow();
+      if (!button) return { preClick:'评论列表、回复框或内容变化' };
+      if (button.reason) return button;
+    } catch (e) { return { preClick:e.message, accountMismatch:e.message === '视频号昵称发生变化' }; }
+    button.click(); // Errors after this boundary (including a lost receipt) remain unknown.
     return true;
   }, { step, clearingForHandoff, postId: P.postId, commentId: String(P.commentId), text: P.text, account });
 }
@@ -150,6 +161,10 @@ async function run() {
     return { ok: true, status: 'dry_run_filled', shots };
   }
   const sent = await inspect('send'); // Once only, including when Ego loses the receipt.
+  if (sent?.preClick) {
+    attempted = false;
+    throw Object.assign(new Error(sent.preClick), {accountMismatch:sent.accountMismatch});
+  }
   if (sent?.reason) {
     // A returned guard result is proof the in-page callback exited before the click.
     attempted = false;
