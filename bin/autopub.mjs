@@ -76,7 +76,7 @@ async function execute(store, command, arg, options, plan) {
   const { live, platform } = options;
   switch (command) {
     case 'notify': {
-      const {command,banner,delivered} = await notify(store,'autopub','test','通知投递测试',{queue:false});
+      const {command,banner,delivered} = await notify(store,'autopub','test','通知投递测试',{queue:false,test:true});
       console.log(JSON.stringify({command,banner,delivered}));
       return delivered;
     }

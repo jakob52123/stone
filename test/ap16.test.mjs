@@ -49,7 +49,7 @@ test('ap15-comments-2: 评论谐音号码不送模型',()=>{
 });
 
 test('ap15-tick-1: 命令失败后使用独立横幅结果，两路失败才算未送达',async t=>{
-  const s=openStore(home(t)); env(t,'AUTOPUB_NOTIFY_CMD','/mock/notify'); env(t,'AUTOPUB_RUNNER',undefined);
+  const s=openStore(home(t),()=>parseSchedule('2030-01-01 12:00')); env(t,'AUTOPUB_NOTIFY_CMD','/mock/notify'); env(t,'AUTOPUB_RUNNER',undefined);
   for(const delivered of [true,false]) {
     const calls=[];
     const r=await notify(s,'tick','test','消息',{run:async(file,args)=>{
@@ -63,15 +63,16 @@ test('ap15-tick-1: 命令失败后使用独立横幅结果，两路失败才算�
   assert.ok(s.meta.notifyFailures.count>0); assert.equal(Object.keys(s.meta.pendingNotifications).length,1);
 });
 test('ap15-tick-1: attentionOnce 仅送达才开始冷却',async t=>{
-  const s=openStore(home(t)); env(t,'AUTOPUB_RUNNER','fake:offline'); env(t,'AUTOPUB_NOTIFY_CMD','/usr/bin/false');
+  const s=openStore(home(t),()=>parseSchedule('2030-01-01 12:00')); env(t,'AUTOPUB_RUNNER','fake:offline'); env(t,'AUTOPUB_NOTIFY_CMD','/usr/bin/false');
   await attentionOnce(s,'tick','测试'); await attentionOnce(s,'tick','测试'); assert.equal(s.meta.notifyFailures.count,2);
   process.env.AUTOPUB_NOTIFY_CMD='/usr/bin/true'; await attentionOnce(s,'tick','测试'); await attentionOnce(s,'tick','测试');
   assert.deepEqual(s.events().map(e=>e.delivered),[false,false,true]);
 });
 test('ap15-tick-6: 忽略 TERM 的替身收到 TERM 后在宽限期结束时被强制终止',async t=>{
   const file=path.join(home(t),'term'); const script=`process.on('SIGTERM',()=>require('node:fs').writeFileSync(process.argv[1],'TERM'));setInterval(()=>{},1000)`;
-  const start=Date.now(); const r=await runChannel(process.execPath,['-e',script,file],1000,200);
-  assert.equal(readFileSync(file,'utf8'),'TERM'); assert.equal(r.delivered,false); assert.match(r.error,/超时/); assert.ok(Date.now()-start>=1200);
+  // Concurrent CLI tests can take over a second to start Node and install its TERM handler.
+  const timeout=5000, grace=200, start=Date.now(); const r=await runChannel(process.execPath,['-e',script,file],timeout,grace);
+  assert.equal(readFileSync(file,'utf8'),'TERM'); assert.equal(r.delivered,false); assert.match(r.error,/超时/); assert.ok(Date.now()-start>=timeout+grace);
 });
 test('ap15-tick-1 A2: 预览末行警告无效路径，notify --test 按送达退出',t=>{
   const dir=home(t), env={HOME:dir,AUTOPUB_HOME:dir,PATH:dir,AUTOPUB_RUNNER:'fake:offline'};
@@ -96,6 +97,7 @@ test('ap15-adapters-1: 跨 home 浏览器锁满一小时只通知一次，不启
   const dir=home(t), locks=path.join(dir,'Library/Application Support/autopub'); mkdirSync(locks,{recursive:true});
   writeFileSync(path.join(locks,'browser.lock'),JSON.stringify({pid:process.pid,startedAt:new Date(Date.now()-3*HOUR).toISOString()}));
   const env={HOME:dir,PATH:dir,AUTOPUB_HOME:path.join(dir,'tick'),AUTOPUB_NOTIFY_CMD:'/usr/bin/true'};
+  mkdirSync(env.AUTOPUB_HOME); writeFileSync(path.join(env.AUTOPUB_HOME,'config.json'),JSON.stringify({quietHours:false}));
   for(let i=0;i<2;i++) assert.equal(spawnSync(process.execPath,['bin/autopub.mjs','tick'],{env,timeout:10000}).status,0);
   const events=readFileSync(path.join(env.AUTOPUB_HOME,'data/events.jsonl'),'utf8'); assert.doesNotMatch(events,/adapter_start/); assert.equal(events.match(/"notification"/g)?.length,1); assert.match(events,/pid .*连续跳过 1 轮/);
 });

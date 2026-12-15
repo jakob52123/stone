@@ -1,5 +1,6 @@
 import { keyOf, postTitle, postLink } from './comments.mjs';
 import { inspectReplay } from './state.mjs';
+import { quietUntil } from './notify.mjs';
 import { fileWarnings } from './jobs.mjs';
 import { bj, DAY, MINUTE, postTime } from './time.mjs';
 
@@ -32,12 +33,17 @@ export function statusLine(job) {
 export function health(store, jobs = store.jobs()) {
   const last = store.meta.lastTick;
   const state = !last ? '暂无记录' : `${time(last.at)} · ${last.ok == null ? '运行中' : last.ok ? '成功' : '失败'}`;
-  const summary = `上次 tick：${state}${last?.error ? ` · ${text(last.error)}` : ''}`;
+  const count = Object.keys(store.meta.nightNotifications ?? {}).length;
+  const now = store.now();
+  const end = count && quietUntil(store, now);
+  const eta = !count ? '无需补发' : end ? `${end} 起的首次 tick` : `下次 tick（预计 ${bj(now + store.config.tickMinutes * MINUTE)} 前）`;
+  const heartbeat = `上次 tick：${state}${last?.error ? ` · ${text(last.error)}` : ''}`;
+  const summary = count ? `${heartbeat}\n夜间暂存：${count} 条 · ${eta}（北京时间）` : heartbeat;
   const todo = [];
   if (last && store.now() - Date.parse(last.at) > 2 * store.config.tickMinutes * MINUTE) {
     todo.push(`上次 tick 已超过 ${2 * store.config.tickMinutes} 分钟未更新，请检查 launchd 和 logs/tick.err.log`);
   }
-  if (last?.ok === false) todo.push(summary);
+  if (last?.ok === false) todo.push(heartbeat);
   if (store.meta.notifyFailures) {
     const {count,error} = store.meta.notifyFailures;
     todo.push(`通知命令失败 ${count} 次：${text(error)}`);

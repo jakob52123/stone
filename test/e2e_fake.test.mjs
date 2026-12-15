@@ -39,7 +39,7 @@ function setup(t, config = {}) {
   for (const name of ['douyin', 'kuaishou', 'tencent', 'bilibili', 'xiaohongshu']) {
     accounts[name] = { nickname: name === 'kuaishou' ? '示例账号2' : '示例账号', ...platforms[name] };
   }
-  put(file('config.json'), { commentsAutoReply:true, ...config, platforms: accounts });
+  put(file('config.json'), { quietHours:false, commentsAutoReply:true, ...config, platforms: accounts });
   writeFileSync(file('demo.mp4'), 'mock video');
   cpSync(path.join(fixtures, 'job-spec.json'), file('job-spec.json'));
   const ai = file('ai');
@@ -1411,12 +1411,13 @@ test('ap14-tick-9: 空昵称平台跳过，六小时去重，其他平台正常�
 test('ap14-tick-3: config 语法错误仍记事件、报告及心跳，通知按文本去重', t => {
   const h = setup(t);
   writeFileSync(h.file('config.json'),'{"brand":"x",}');
-  h.fail('tick'); h.minutes(61); h.fail('tick');
+  // Invalid JSON falls back to the default quiet hours; exercise cooldown entirely in daytime.
+  h.minutes(-360); h.fail('tick'); h.minutes(-299); h.fail('tick');
   assert.equal(h.notifications().match(/needs_attention/g).length,1);
   assert.equal(read(h.file('data/events.jsonl')).match(/tick_error/g).length,2);
   assert.match(h.report(),/上次 tick.*失败/);
   assert.equal(json(h.file('data/runtime.json')).lastDryTick.ok,false);
-  h.minutes(361); h.fail('tick'); assert.equal(h.notifications().match(/needs_attention/g).length,2);
+  h.minutes(1); h.fail('tick'); assert.equal(h.notifications().match(/needs_attention/g).length,2);
 });
 
 test('ap14-tick-3 / ap15-state-1: 单文件损坏不会中止 tick，告警指明路径', t => {

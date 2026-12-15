@@ -5,6 +5,7 @@ const account = { enabled: true, nickname: '', scheduleDays: 7, descMax: 1000 };
 export const defaults = {
   brand: '',
   defaultPublishTime: '12:00',
+  quietHours: '23:00-09:00',
   tickMinutes: 10,
   commentsIntervalMinutes: 60,
   commentsDailyLimit: 100,
@@ -39,6 +40,11 @@ export function configFor(overrides = {}) {
   if (typeof config.defaultPublishTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(config.defaultPublishTime)) {
     throw new Error('defaultPublishTime 应为北京时间 HH:MM');
   }
+  if (config.quietHours !== false && (typeof config.quietHours !== 'string' ||
+      !/^(?:[01]\d|2[0-3]):[0-5]\d-(?:[01]\d|2[0-3]):[0-5]\d$/.test(config.quietHours) ||
+      config.quietHours.slice(0,5) === config.quietHours.slice(6))) {
+    throw new Error('config.quietHours 应为北京时间 HH:MM-HH:MM（起止不同）或 false');
+  }
   for (const key of ['tickMinutes', 'commentsIntervalMinutes', 'commentsDailyLimit']) {
     if (!Number.isSafeInteger(config[key]) || config[key] < 1) throw new Error(`config.${key} 应为正整数`);
   }
@@ -68,6 +74,11 @@ export function configFor(overrides = {}) {
     config.platforms[name] = p;
   }
   return config;
+}
+
+// Emergency notifications must still work if the normal store cannot be opened.
+export function emergencyQuietHours(home) {
+  try { return readConfig(home).quietHours; } catch { return defaults.quietHours; }
 }
 
 export function readConfig(home) {

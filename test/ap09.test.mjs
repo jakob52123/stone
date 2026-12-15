@@ -181,6 +181,7 @@ test('core-lock-1: 本次开机仍存活的超时锁不抢占，仅通知一次'
   const home = temp(t), file = path.join(home, 'data/autopub.lock');
   fake(t, home);
   // Test successful delivery deduplication, not a desktop banner.
+  writeFileSync(path.join(home,'config.json'), JSON.stringify({ quietHours:false }));
   const prior = process.env.AUTOPUB_NOTIFY_CMD;
   process.env.AUTOPUB_NOTIFY_CMD = '/usr/bin/true';
   t.after(() => { if (prior == null) delete process.env.AUTOPUB_NOTIFY_CMD; else process.env.AUTOPUB_NOTIFY_CMD = prior; });

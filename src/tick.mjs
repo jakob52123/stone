@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { available, login, requireLive } from './adapters.mjs';
 import { commentMode, runComments } from './comments.mjs';
+import { emergencyQuietHours } from './config.mjs';
 import { attentionOnce, notify } from './notify.mjs';
 import { fileWarnings } from './jobs.mjs';
 import { blockedQueue, dispatchDue } from './publish.mjs';
@@ -37,7 +38,8 @@ export async function tickError(home, error, store, now = Date.now, ownsLock = f
   const file = path.join(data, 'tick-error.json');
   const recent = bestEffort(() => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')).filter(r => now() - r.at < 6 * HOUR) : []) ?? [];
   if (!recent.some(r => r.message === message)) {
-    const result = await notify({...sink,event,saveMeta:()=>bestEffort(()=>sink.saveMeta())}, 'tick', 'needs_attention', message, {queue:false});
+    const config = sink.config ?? { quietHours: emergencyQuietHours(home) };
+    const result = await notify({...sink,config,now,event,saveMeta:()=>bestEffort(()=>sink.saveMeta())}, 'tick', 'needs_attention', message, {queue:false});
     if (result.delivered) bestEffort(() => atomic(file, JSON.stringify([...recent, { at:now(), message }]) + '\n'));
   }
   if (ownsLock && !(store && bestEffort(() => writeReport(store)))) bestEffort(() => {

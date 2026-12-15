@@ -20,7 +20,7 @@ function setup(t, delivered) {
     process.env[key] = value;
     t.after(() => { if (old === undefined) delete process.env[key]; else process.env[key] = old; });
   }
-  const store = openStore(home);
+  const store = openStore(home, () => Date.parse('2030-01-02T12:00:00+08:00'));
   store.config.platforms.kuaishou.nickname = '测试小满';
   t.mock.timers.enable({ apis: ['setInterval'] });
   return { store, file: path.join(home, 'data', 'need-scan-kuaishou') };

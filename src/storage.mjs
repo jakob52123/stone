@@ -1,7 +1,7 @@
 import { appendFileSync, closeSync, existsSync, linkSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
-import { readConfig } from './config.mjs';
+import { emergencyQuietHours, readConfig } from './config.mjs';
 import { homedir, uptime } from 'node:os';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { HOUR, MINUTE } from './time.mjs';
@@ -61,8 +61,9 @@ async function warnLocked(lock, ino) {
   try { writeFileSync(`${lock}.warn-${ino}`, '', { flag: 'wx', mode: 0o600 }); }
   catch (e) { if (e.code === 'EEXIST') return; throw e; }
   // Never open/mutate the lock owner's runtime.json. Append only the notification event.
-  const event = eventWriter(path.dirname(path.dirname(lock)));
-  const result = await notify({ event }, 'autopub', 'needs_attention', '全局锁已占用超过 1 小时，请人工检查');
+  const home = path.dirname(path.dirname(lock));
+  const sink = { event:eventWriter(home), config:{ quietHours:emergencyQuietHours(home) } };
+  const result = await notify(sink, 'autopub', 'needs_attention', '全局锁已占用超过 1 小时，请人工检查', { queue:false });
   if (!result.delivered) rmSync(`${lock}.warn-${ino}`, { force:true });
 }
 

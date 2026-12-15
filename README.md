@@ -158,6 +158,8 @@ queued --平台已有同名作品，未点击--> failed
 
 `AUTOPUB_NOTIFY_CMD` 指向单个可执行文件，第一个参数是通知正文，超时 5 秒，不通过 shell。使用[飞书桥接](bridge/feishu/README.md)时可将其设为 `bridge/feishu/notify.py` 的绝对路径，并确保运行环境（含 launchd）可执行该文件。在生成 `launchd install --print` 预览前设置，确认 plist 的 EnvironmentVariables 包含该变量；更改后需由本人重新生成安装，launchd 不继承交互 shell。配置命令失败也会回落到 macOS 横幅；超时先 SIGTERM，2 秒后仍未退出则 SIGKILL。两路都未送达时报告显示失败次数，告警下轮重试。可用 `autopub notify --test` 查看两路结果（未尝试为 null），退出 0 表示送达。
 
+默认飞书免打扰为北京时间 **23:00 至次日 09:00**（含 23:00，不含 09:00）。夜里只尝试本机横幅，可补发的提醒按平台、原因和正文去重暂存。09:00 起首次 tick 会合并成一条飞书；飞书命令失败则保留，下轮再试。`status` 和报告显示暂存条数及预计补发时间。快手扫码等不排队的即时提示不会补发；手动 `autopub notify --test` 不受限制。在 `config.json` 设置 `"quietHours": false` 可关闭免打扰，也可用 `"quietHours": "22:30-08:00"` 自定义时段。
+
 ## 假 runner 与测试
 
 `AUTOPUB_RUNNER=fake:<目录>` 且显式设置临时 `AUTOPUB_HOME`。每次读取 `<平台>.<动作>.json`；可直接返回对象，按 `dry-run`/`live` 分支，或提供数组（也支持 `{"sequence":[...]}`，耗尽后重复末项，游标存在临时 home）。字符串 `$title` 等取对应 P 参数，`$now` 取当前 ISO 时间。仅 fake 接受 `AUTOPUB_FAKE_NOW` 带时区 ISO 时间。用 `fake-ok` 打底，在临时副本叠加 `fake-unknown`、`fake-missing`、`fake-needs-user`、`fake-wrong-account`。缺失夹具不会回退到真实 runner。
