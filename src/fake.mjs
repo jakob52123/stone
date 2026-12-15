@@ -26,5 +26,17 @@ export function fakeResult(P) {
     result = sequence[Math.min(i, sequence.length - 1)];
   }
   if (typeof result?.ok !== 'boolean') throw new Error(`fake 夹具无效: ${file}`);
+  // Desktop demo fixtures keep a private content list, so pre-send lookup is
+  // empty and the subsequent readback observes the exact fake submission.
+  if (existsSync(path.join(home, 'app-demo.json'))) {
+    const postsFile = path.join(home, 'data', `demo-posts-${P.platform}.json`);
+    const posts = existsSync(postsFile) ? JSON.parse(readFileSync(postsFile, 'utf8')) : [];
+    if (P.action === 'publish' && P.mode === 'live' && result.status === 'submitted') {
+      posts.push({id:P.jobId, title:P.title, createdAt:vars.now, publishAt:P.scheduleAt || vars.now,
+        status:P.scheduleAt ? 'scheduled' : P.visibility === 'private' ? 'private' : 'published', url:'https://example.invalid/preview'});
+      writeFileSync(postsFile, JSON.stringify(posts), {mode:0o600});
+    }
+    if (P.action === 'readback' && result.demoPosts) result.posts = posts.filter(p => p.title === P.title);
+  }
   return result;
 }

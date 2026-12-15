@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="/app.css">
+    <title>磐石</title>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <aside><nav aria-label="工作区"><button id="publish" aria-current="page">发布</button><button id="comments">评论</button><button id="accounts">账号</button></nav><label class="pause"><input type="checkbox" role="switch" id="pause">全部暂停</label></aside>
+    <main>
+      <header>
+        <h1>发布</h1>
+        <div id="tools"></div>
+      </header>
+      <p id="notice" role="status" hidden></p>
+      <div id="content" aria-live="polite">加载中</div>
+    </main>
+  </body>
+</html>

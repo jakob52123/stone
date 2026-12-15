@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><title>磐石</title><link rel="stylesheet" href="/wb/mod-assets.css"><link rel="stylesheet" href="/wb/mod-memory.css"><link rel="stylesheet" href="/wb/mod-skills.css"><link rel="stylesheet" href="/wb/workbench.css">
+<link rel="stylesheet" href="/wb/mod-bots.css">
+<link rel="stylesheet" href="/wb/mod-retro.css">
+<link rel="stylesheet" href="/wb/mod-works.css">
+<link rel="stylesheet" href="/wb/mod-usage.css">
+<link rel="stylesheet" href="/wb/mod-capture.css">
+<link rel="stylesheet" href="/wb/mod-boards.css">
+<link rel="stylesheet" href="/wb/mod-review.css">
+<link rel="stylesheet" href="/wb/mod-copy.css">
+<link rel="stylesheet" href="/wb/mod-acp.css">
+<link rel="stylesheet" href="/wb/panes.css">
+<link rel="stylesheet" href="/wb/transcript.css">
+<link rel="stylesheet" href="/wb/composer.css">
+<script type="module" src="/wb/shell.js"></script></head>
+<body><!-- Orca AppRootSurfaces / SidebarToolbar，T3 颜色与圆角 -->
+<div id="shell"><aside id="side" class="col" data-testid="sidebar"><header id="chrome" class="row"><div class="lights"><i></i><i></i><i></i></div></header><div id="nav"></div><div class="scroll grow">
+<!-- OpenBot agent 行：头像角标、最近交付、待处理数量 -->
+<div class="section row">Bots</div><div id="bots"><div id="plannedBots"></div><div id="patrolBot"></div></div>
+<!-- Orca 项目 → 会话；T3 ProjectMonogram / SidebarThreadRow slim -->
+<div id="projectList"><div id="projectHead" class="section row">项目</div><div id="groups"></div></div></div><div id="sideGrip"></div><footer class="sideFoot row"></footer></aside>
+<!-- Orca Split Pane / Expand Pane / NativeChat 活动折叠；T3 Composer 与 Agent 选择器 -->
+<main id="work"><div id="project"></div><div id="other" class="col" hidden></div><div id="module" class="col" hidden></div></main><!-- Orca 右侧素材面板 --> <aside id="panel" data-view="panel" class="col" hidden></aside><button class="icon" id="toggle" data-do="panel" data-testid="toggle-asset-panel" title="素材面板 ⌘L" aria-label="素材面板" aria-expanded="false"></button></div>
+<!-- Orca StatusBarUsageArea：额度未知留空 -->
+<footer class="row" id="bar" data-testid="statusbar"><div class="row" id="quotas"></div><span class="row end" id="offline" role="status" hidden></span></footer>
+<!-- T3 command / popover / dialog / toast -->
+<div id="floating"></div><dialog id="dialog" class="dialog"></dialog><div id="toast" hidden role="status"></div></body></html>

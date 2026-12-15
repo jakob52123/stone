@@ -8,5 +8,7 @@ screenshots/
 *.jpg
 *.jpeg
 *.webp
+!/scripts/demo-assets/**
 __pycache__/
 *.pyc
+dist/

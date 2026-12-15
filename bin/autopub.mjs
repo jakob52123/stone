@@ -4,7 +4,8 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { login, requireLive } from '../src/adapters.mjs';
-import { runComments } from '../src/comments.mjs';
+import { commentAction, runComments } from '../src/comments.mjs';
+import { reviewDigest } from '../src/app-controls.mjs';
 import { createJob } from '../src/jobs.mjs';
 import { readConfig } from '../src/config.mjs';
 import { draftPlan, previewPlan } from '../src/plan.mjs';
@@ -27,6 +28,9 @@ const help = `autopub · 时间均为北京时间 Asia/Shanghai
   autopub reconcile
   autopub retry <job> --platform p --force [--live]
   autopub comments run [--platform p] (--dry-run | --live)
+  autopub comments reply --platform p --post id --comment id --text-file file --live
+  autopub comments skip --platform p --post id --comment id
+  autopub app-server [--port 47321]
   autopub login --platform p
   autopub tick [--live]
   autopub status [job] [--json]
@@ -38,6 +42,7 @@ login 只核对昵称，不代为登录。`;
 
 function parse(args) {
   const { positionals, values, tokens } = parseArgs({ args, allowPositionals: true, tokens: true, options: {
+    port: { type:'string' }, post: {type:'string'}, comment: {type:'string'}, 'text-file': {type:'string'},
     spec: { type: 'string' }, platform: { type: 'string' }, live: { type: 'boolean' }, 'dry-run': { type: 'boolean' },
     test: { type: 'boolean' }, force: { type: 'boolean' }, json: { type: 'boolean' }, print: { type: 'boolean' },
     video: { type: 'string' }, card: { type: 'string' }, at: { type: 'string' },
@@ -48,7 +53,7 @@ function parse(args) {
   const command = cancel ? 'cancel' : cmd, arg = cancel ? id : sub;
   const allowed = {
     cancel: ['platform'], job: ['spec', 'video', 'card', 'at', 'platforms', 'cover', 'dry-copy', 'allow-duplicate'], publish: ['platform', 'dry-run', 'live'], reconcile: [], retry: ['platform', 'force', 'live'],
-    comments: ['platform', 'dry-run', 'live'], login: ['platform'], tick: ['live'], status: ['json'], report: [], notify:['test'], launchd: ['print'],
+    'app-server':['port'], comments: arg === 'run' ? ['platform', 'dry-run', 'live'] : ['platform','post','comment',...(arg === 'reply' ? ['text-file','live'] : [])], login: ['platform'], tick: ['live'], status: ['json'], report: [], notify:['test'], launchd: ['print'],
   };
   const invalid = () => { throw new Error('命令或参数错误，请查看 autopub --help'); };
   if (!Object.hasOwn(allowed, command) || (cancel ? positionals.length !== 3 || !values.platform : command === 'cancel' || positionals.length > 2) ||
@@ -60,12 +65,13 @@ function parse(args) {
     if ('spec' in values ? !values.spec || Object.keys(values).some(k => !['spec', 'allow-duplicate'].includes(k)) : !values.video || !values.card) invalid();
   }
   if (command === 'notify' && (!values.test || arg)) invalid();
-  if (command === 'comments' && arg !== 'run') invalid();
+  if (command === 'comments' && arg !== 'run' && (!['skip','reply'].includes(arg) || allowed.comments.some(k => !values[k]))) invalid();
+  if (command === 'app-server' && (arg || ('port' in values && !/^\d{1,5}$/.test(values.port)))) invalid();
   if (command === 'launchd' && (arg !== 'install' || !values.print)) invalid();
   if (['publish', 'retry'].includes(command) && !arg) invalid();
   if (command === 'login' && !values.platform) invalid();
   if (['reconcile', 'login', 'report', 'tick'].includes(command) && positionals.length !== 1) invalid();
-  if (['comments', 'publish'].includes(command) && !!values.live === !!values['dry-run']) {
+  if ((command === 'publish' || command === 'comments' && arg === 'run') && !!values.live === !!values['dry-run']) {
     throw new Error('必须且只能选择 --dry-run 或 --live');
   }
   if (values.live && command !== 'comments') requireLive(values.live);
@@ -99,6 +105,10 @@ async function execute(store, command, arg, options, plan) {
     }
     case 'publish': case 'retry': {
       const job = store.job(arg);
+      if (command === 'publish' && live && process.env.AUTOPUB_APP_REVIEW_DIGEST &&
+          reviewDigest(job, store.config, platform) !== process.env.AUTOPUB_APP_REVIEW_DIGEST) {
+        throw new Error('作品或账号已变更，请重新核对后确认');
+      }
       const ok = await (command === 'retry' ? retry : publish)(store, job, options);
       console.log(statusLine(job));
       if (ok && command === 'retry' && !live) {
@@ -110,7 +120,7 @@ async function execute(store, command, arg, options, plan) {
       return ok;
     }
     case 'reconcile': return reconcile(store);
-    case 'comments': return runComments(store, options);
+    case 'comments': return arg === 'run' ? runComments(store, options) : commentAction(store,arg,options);
     case 'login': {
       const ok = await login(store, platform);
       const { nickname, message } = store.meta.logins[platform];
@@ -149,6 +159,7 @@ export async function main(args) {
 
 async function run(args, home, onTickError) {
   const { command, arg, options } = parse(args);
+  if (command === 'app-server') return (await import('../src/server.mjs')).serve({home,port:Number(options.port ?? 47321)});
   if (command === 'launchd') return console.log(preview(home));
   const fake = process.env.AUTOPUB_RUNNER?.startsWith('fake:');
   if (fake && !process.env.AUTOPUB_HOME) throw new Error('fake runner 必须使用单独的 AUTOPUB_HOME');
@@ -180,7 +191,7 @@ async function run(args, home, onTickError) {
       }
       recover(store);
       const work = () => execute(store, command, arg, options, plan);
-      const needsBrowser = ['publish','retry','reconcile','comments','login','tick'].includes(command);
+      const needsBrowser = ['publish','retry','reconcile','comments','login','tick'].includes(command) && !(command === 'comments' && arg === 'skip');
       let ok;
       try {
         ok = await (needsBrowser ? browserLocked(work) : work());
