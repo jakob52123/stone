@@ -1,0 +1,11 @@
+{
+  "video": "./demo.mp4",
+  "cover": null,
+  "aiDeclared": true,
+  "targets": [
+    { "platform": "douyin", "title": "换个角度读西游", "desc": "今天聊聊弼马温。", "tags": ["西游记"], "visibility": "public", "scheduleAt": null, "platformExtra": {} },
+    { "platform": "xiaohongshu", "title": "原来弼马温是这样上班的", "desc": "重读西游时记下的一点趣事。", "tags": ["读书笔记"], "visibility": "public", "scheduleAt": null, "platformExtra": {} },
+    { "platform": "bilibili", "title": "重读西游记：聊聊弼马温这份差事", "desc": "原文和我的一点理解。", "tags": ["文学", "西游记"], "visibility": "public", "scheduleAt": null, "platformExtra": { "tid": 124 } },
+    { "platform": "kuaishou", "title": "聊聊弼马温", "desc": "今天聊聊弼马温这份差事。", "tags": ["西游记"], "visibility": "public", "scheduleAt": null, "platformExtra": {} }
+  ]
+}

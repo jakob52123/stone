@@ -1,0 +1,1 @@
+{ "ok": true, "posts": [{ "id": "d1", "url": "https://example.invalid/d1", "title": "$title", "status": "published", "createdAt": "$now", "publishAt": "$now" }] }

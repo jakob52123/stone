@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.autopub.feishu-bridge</string>
+  <key>ProgramArguments</key>
+  <array><string>/usr/bin/python3</string><string>__BASE__/bridge.py</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ExitTimeOut</key><integer>30</integer>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>WorkingDirectory</key><string>__BASE__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:__HOME__/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HTTPS_PROXY</key><string>http://127.0.0.1:7990</string>
+    <key>HTTP_PROXY</key><string>http://127.0.0.1:7990</string>
+    <key>NO_PROXY</key><string>100.64.0.0/10,*.ts.net,127.0.0.1,localhost,192.168.0.0/16,169.254.0.0/16</string>
+  </dict>
+  <key>StandardOutPath</key><string>__HOME__/.autopub/bridge/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/.autopub/bridge/logs/launchd.err.log</string>
+</dict>
+</plist>

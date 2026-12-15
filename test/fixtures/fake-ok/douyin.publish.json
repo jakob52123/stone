@@ -1,0 +1,4 @@
+{
+  "dry-run": { "ok": true, "status": "dry_run_filled", "filled": { "title": "$title", "desc": "$desc", "tags": "$tags", "aiDeclared": "$aiDeclared", "scheduleAt": "$scheduleAt", "visibility": "$visibility", "location": "", "sync": "不同时发布", "account": "ok", "cover": "$coverKind" }, "draftLeft": false, "shots": ["/fake/douyin-dry.png"] },
+  "live": { "ok": true, "status": "submitted", "evidence": { "message": "已提交" }, "shots": ["/fake/douyin-submitted.png"] }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "autopub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI 全自动发布 + 定时发布 + 评论区维护：发布在已登录的 Ego Lite 里执行，平台流程参考 dreammis/social-auto-upload（MIT）",
+  "bin": { "autopub": "bin/autopub.mjs" },
+  "engines": { "node": ">=24" },
+  "scripts": { "test": "node --test test/" }
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.autopub.tick</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{NODE}}</string>
+    <string>{{CLI}}</string>
+    <string>tick</string>
+    <string>--live</string>
+  </array>
+  <key>StartInterval</key><integer>{{SECONDS}}</integer>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:{{USER_HOME}}/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>AUTOPUB_HOME</key><string>{{HOME}}</string>{{NOTIFY}}
+    <key>AUTOPUB_ALLOW_LIVE</key><string>1</string>
+  </dict>
+  <key>StandardOutPath</key><string>{{HOME}}/logs/tick.log</string>
+  <key>StandardErrorPath</key><string>{{HOME}}/logs/tick.err.log</string>
+</dict>
+</plist>

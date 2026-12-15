@@ -1,0 +1,4 @@
+{
+  "dry-run": { "ok": true, "status": "dry_run_filled", "filled": { "title": "$title", "desc": "$desc", "tags": "$tags", "aiDeclared": "$aiDeclared", "scheduleAt": "$scheduleAt", "visibility": "$visibility", "tid": "$tid", "category": "$category" }, "draftLeft": false, "shots": ["/fake/bili-dry.png"] },
+  "live": { "ok": true, "status": "submitted", "evidence": { "message": "已提交" }, "shots": ["/fake/bili-submitted.png"] }
+}

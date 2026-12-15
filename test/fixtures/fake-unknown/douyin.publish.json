@@ -1,0 +1,4 @@
+{
+  "dry-run": { "ok": true, "status": "dry_run_filled", "filled": { "title": "$title", "desc": "$desc", "tags": "$tags", "aiDeclared": "$aiDeclared", "scheduleAt": "$scheduleAt", "visibility": "$visibility", "location": "", "sync": "不同时发布", "account": "ok" }, "draftLeft": false, "shots": ["/fake/preview.png"] },
+  "live": { "ok": false, "status": "unknown", "shots": ["/fake/no-proof.png"] }
+}

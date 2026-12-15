@@ -1,0 +1,13 @@
+{
+  "larkProfile": "your-lark-profile",
+  "ownerOpenId": "ou_REPLACE_ME",
+  "ownerName": "主人",
+  "quietHours": ["23:00", "09:00"],
+  "workspace": "/path/to/workspace",
+  "readRoots": ["/path/to/workspace", "/path/to/project", "/path/to/prompts", "~/.claude/CLAUDE.md"],
+  "writeRoots": ["/path/to/workspace/notes", "/path/to/project"],
+  "contractRoot": "/path/to/prompts",
+  "pins": {"CLAUDE.md": "replace-with-sha256", "项目清单.md": "replace-with-sha256"},
+  "denyPaths": [],
+  "livePublish": false
+}

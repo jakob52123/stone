@@ -1,0 +1,5 @@
+[
+  { "ok": true, "posts": [] },
+  { "ok": true, "posts": [] },
+  { "ok": true, "posts": [{ "id": "found1", "url": "https://example.invalid/found1", "title": "$title", "status": "scheduled", "createdAt": "$now", "publishAt": "2027-03-14 20:00" }], "shots": ["/fake/found.png"] }
+]
