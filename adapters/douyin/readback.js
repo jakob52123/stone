@@ -21,6 +21,19 @@ function timestamp(value) {
   return new Date(Number(value) * (value < 1e12 ? 1000 : 1)).toISOString();
 }
 
+function workStatus(row, scheduledAt) {
+  const flags = row.flags || {};
+  // work_list 主要靠结构化标志。12-15 列表实见「仅自己可见」；「处理中」「审核中」
+  // 及 status_text/status_desc 字段尚未实站核实。只匹配状态字段，不扫描标题或描述。
+  const labels = [row.label, row.state, flags.status_text, flags.status_desc]
+    .filter(s => typeof s === 'string').map(s => s.trim());
+  if (flags.is_prohibited || labels.some(s => ['审核未通过', '审核不通过', '已驳回'].includes(s))) return 'rejected';
+  if (flags.in_reviewing || labels.some(s => ['处理中', '审核中'].includes(s))) return 'reviewing';
+  if (Date.parse(scheduledAt) > Date.now()) return 'scheduled';
+  if (flags.is_private || flags.self_see || labels.includes('仅自己可见')) return 'private';
+  return row.state === 102 ? 'published' : 'unknown';
+}
+
 async function readPosts() {
   const hours = P.sinceHours ?? 72;
   if (!Number.isFinite(hours) || hours <= 0) throw new Error('sinceHours 必须为正数');
@@ -42,7 +55,7 @@ async function readPosts() {
       return { more: j.has_more, cursor: String(j.max_cursor), rows: j.aweme_list.map(a => ({
         id: a.aweme_id, title: a.item_title || a.desc || '', desc: a.desc,
         created: a.create_time, timer: a.timer?.timer_time ?? a.timer?.publish_time ?? a.timer?.time ?? a.timer,
-        flags: a.status, state: a.status_value
+        flags: a.status, state: a.status_value, label: a.status_text || a.status_desc
       })) };
     }, cursor);
     for (const row of data.rows) {
@@ -51,10 +64,9 @@ async function readPosts() {
       if (!id || flags.is_delete || !createdAt || Date.parse(createdAt) < cutoff) continue;
       if (title && row.title.trim() !== title && row.desc?.trim() !== title) continue;
       const scheduledAt = timestamp(row.timer);
-      const status = flags.is_prohibited ? 'rejected' : flags.in_reviewing ? 'reviewing' :
-        Date.parse(scheduledAt) > Date.now() ? 'scheduled' : flags.is_private || flags.self_see ? 'private' :
-        row.state === 102 ? 'published' : 'unknown';
+      const status = workStatus(row, scheduledAt);
       posts.set(id, { id, url: `https://www.douyin.com/video/${id}`, title: row.title, status,
+        transient: status === 'reviewing' || status === 'private',
         publishAt: scheduledAt || (['published', 'private'].includes(status) ? createdAt : null), createdAt });
     }
     if (!data.more || data.rows.every(a => a.created * 1000 < cutoff)) break;
