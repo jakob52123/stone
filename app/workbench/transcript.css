@@ -1,0 +1,147 @@
+/* Orca v1.4.304: NativeChatWorkingStatus, NativeChatToolRun, NativeChatToolLine. */
+.timeline .turn {
+  --faint:#929292;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  font:inherit;
+  font-size:13px;
+  line-height:24px;
+  /* Real heights: the 200px content-visibility estimate moved the history anchor on reveal. */
+}
+.turn .promptRow { display:flex; justify-content:flex-end; align-items:center; gap:6px; }
+.turn .mine { padding:8px 12px; }
+.turn .attachment { margin-top:4px; white-space:normal; }
+.turn .promptRow .icon { opacity:0; transition:opacity 150ms; }
+.turn .promptRow:is(:hover,:focus-within) .icon,.turn .promptRow .icon[title="已复制"] { opacity:1; }
+.turn .icon[title="已复制"] { color:light-dark(#137441,#56d48e); }
+.turn .turnFoot,.turn .turnRow,.turn summary,.turn .thought {
+  color:var(--faint);
+  font-variant-numeric:tabular-nums;
+}
+.turn .turnFoot,.turn .turnRow,.turn summary {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+}
+.turn .turnFoot { font-size:12px; margin-top:-4px; }
+.turn .icon { border-radius:6px; }
+.turn summary { list-style:none; cursor:pointer; border-radius:6px; }
+.turn summary::-webkit-details-marker { display:none; }
+.turn summary:hover,.turn summary:focus-visible { color:var(--fg); }
+.turn summary:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+.turn .turnArrow { flex:none; transition:transform 150ms; }
+.turn details[open]>summary>.turnArrow { transform:rotate(90deg); }
+.turn .workBody { display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.turn .toolLine { padding-left:20px; }
+.turn .toolLine:is(div),.turn .toolLine summary { min-height:26px; }
+.turn .toolLine code.cut { color:var(--fg); font:12px/20px var(--mono); }
+.turn .toolLine small,.turn .toolLine span { flex:none; }
+.turn .toolLine .turnArrow { margin-left:auto; }
+.turn .turnAlert,.turn .turnNotice strong { color:var(--red); }
+.turn .turnSpinner {
+  display:inline-block;
+  flex:none;
+  width:16px;
+  height:16px;
+  border:1.75px solid var(--f10);
+  border-top-color:currentColor;
+  border-right-color:currentColor;
+  border-radius:50%;
+  animation:turnSpin 1s linear infinite;
+}
+@keyframes turnSpin { to { transform:rotate(1turn); } }
+
+/* NativeChatToolOutput (max-h-64), NativeChatReasoningDisclosure (max-h-80), NativeChatNoticeRow. */
+.turn .toolLine pre,.turn .errorDetail pre {
+  max-height:256px;
+  overflow:auto;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  margin:4px 0 4px 20px;
+  padding:8px;
+  background:var(--band);
+  border:1px solid var(--line);
+  border-radius:8px;
+  font:12px/1.6 var(--mono);
+}
+.turn .answer.thoughtBody { max-height:320px; overflow:auto; padding:4px 0 0 22px; color:inherit; }
+.turn .turnNotice { padding:12px; border-radius:6px; border:1px solid var(--line); background:var(--band); }
+.turn .turnNotice .turnRow { flex-wrap:wrap; }
+.turn .turnNotice button { margin-left:auto; }
+.turn .turnNotice .cut { margin:4px 0; font:12px/20px var(--mono); }
+.turn .errorDetail pre { margin-left:0; }
+
+/* NativeChatMarkdown.tsx: 10px between blocks and 3px between list items. */
+.turn .answer { white-space:normal; padding:0; }
+.turn .answer :where(p,h1,h2,h3,blockquote,ul,ol,hr) { margin:0; }
+.turn .answer p { white-space:pre-wrap; }
+.turn .answer>*+*,.turn .answer blockquote>*+* { margin-top:10px; }
+.turn .answer h1 { font-size:20px; line-height:28px; }
+.turn .answer h2 { font-size:17px; }
+.turn .answer h3 { font-size:15px; }
+.turn .answer :is(ul,ol) { padding-inline-start:20px; }
+.turn .answer li+li,.turn .answer li>:is(ul,ol) { margin-top:3px; }
+.turn .answer blockquote { border-left:3px solid var(--input); padding-left:12px; color:var(--muted); }
+.turn .answer hr { border:none; border-top:1px solid var(--input); }
+.turn .answer a,.turn .fileLink { color:var(--blue); text-underline-offset:2px; }
+.turn .fileLink { max-width:100%; padding:0 3px; min-height:22px; white-space:normal; vertical-align:middle; text-align:left; align-self:start; }
+.turn .answer :not(pre)>code { padding:2px 4px; border-radius:4px; }
+.turn .tableScroll { overflow:auto; max-width:100%; }
+.turn table { border-spacing:0; border-collapse:collapse; width:100%; }
+.turn :is(td,th) { border:1px solid var(--input); padding:4px 10px; min-width:5em; }
+.turn th { background:var(--f6); font-weight:600; }
+
+/* NativeChatCodeBlock.tsx (h-7.5), NativeChatDiffView.tsx. */
+.turn .codeBlock {
+  overflow:hidden;
+  border-radius:8px;
+  border:1px solid var(--line);
+  background:var(--band);
+}
+.turn .codeBar { display:flex; align-items:center; justify-content:space-between; height:30px; padding:0 12px; font-size:12px; color:var(--faint); }
+.turn .codeBlock pre { margin:0; padding:2px 14px 12px; background:none; }
+.turn .codeBlock code,.turn .toolDiff code { display:block; min-width:100%; width:max-content; font:12px/1.6 var(--mono); background:none; }
+.turn .toolDiff code { width:auto; }
+.turn :is(.diffAdd,.diffDel) { display:inline-block; width:100%; }
+.turn .diffAdd { color:light-dark(#11632e,#86e9ad); background:light-dark(#16a34a1a,#34d37224); }
+.turn .diffDel { color:light-dark(#a11c2b,#ff999c); background:light-dark(#e1314117,#fe454529); }
+
+/* NativeChatNewRowsMarker.tsx and NativeChatJumpToLatest.tsx. Keep mounted for fading. */
+.timeline [data-do=earlier] { align-self:center; color:var(--muted); }
+.timeline .newRows {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:var(--blue);
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.05em;
+  pointer-events:none;
+  animation:newRowsIn 300ms ease-out;
+}
+.timeline .newRows::after { content:''; flex:1; height:1px; background:currentColor; opacity:.5; }
+@keyframes newRowsIn { from { opacity:0; } }
+.timeline .jumpLatest {
+  position:sticky;
+  bottom:12px;
+  display:flex;
+  margin:-32px auto 0;
+  width:32px;
+  height:32px;
+  padding:0;
+  border-radius:50%;
+  border:1px solid light-dark(var(--input),#ffffff2e);
+  background:var(--surface);
+  -webkit-backdrop-filter:blur(12px);
+  backdrop-filter:blur(12px);
+  box-shadow:0 1px 4px #0002;
+  transition:opacity 150ms ease-out,translate 150ms ease-out,background 150ms ease-out;
+}
+.timeline .jumpLatest:hover { background:var(--card); }
+.timeline .jumpLatest[inert] { opacity:0; translate:0 4px; pointer-events:none; }
+@media (prefers-reduced-motion:reduce) {
+  .timeline .jumpLatest,.turn .turnArrow,.turn .promptRow .icon { transition:none; }
+  .timeline .newRows,.turn .turnSpinner { animation:none; }
+}

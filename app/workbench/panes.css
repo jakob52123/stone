@@ -1,0 +1,84 @@
+/* Orca v1.4.304 TabGroupSplitNodeTree.tsx / expanded-pane-layout.ts.
+   JS computes the 160px floor recursively, including the 1px gutters. */
+#project, #project .branch { overflow:hidden; }
+#project[data-pane-zoomed=true] :is(.branch,.pane) { min-width:0!important; flex:1 1 0%!important; }
+#project > .pane { min-width:0!important; }
+#project .sessionView.empty > .timeline { display:none; }
+#project .sessionView { min-height:0; overflow:auto; }
+#project .sessionView:not(.empty) > .timeline { min-height:40px; }
+#project .sessionView .turn .mine .attachment {
+  width:fit-content; max-width:100%; border-radius:6px; padding:2px 6px;
+  background:var(--f6); white-space:nowrap; color:var(--fg);
+}
+.composerPicker .agentReason { margin-left:auto; flex:none; }
+.composerPicker button:enabled .agentReason { display:none; }
+
+/* TabGroupHeaderStrip.tsx / TabGroupStripActions.tsx. Only the strip touching
+   the window controls reserves space, even in a nested row/column split. */
+#shell #project .pane > .strip:not(.topRightStrip) { padding-right:4px; }
+#shell:has(#panel[hidden]) #project .topRightStrip { padding-right:36px; }
+#project .tabSurface { max-width:100%; overflow:hidden; }
+#project .tabs { max-width:100%; gap:4px; }
+#project .tab { flex:0 1 auto; min-width:min(88px,100%); max-width:min(220px,100%); }
+#project .tabBody { justify-content:space-between; }
+#project .tabLogo { flex:none; }
+#project .tab:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+#project .pane[data-focused=true] .tabs .tab.on .icon { opacity:1; }
+#project .stripActions:is(:hover,:focus-within) { opacity:1; }
+#project .stripActions { gap:2px; transition:opacity 150ms; }
+#project:not(.multiPane) :is([data-do=equalize],[data-do=zoom]),
+#project:not(.autoZoom) :is([data-do=next-group],.strip [data-do=panel]),
+#shell:has(#panel[hidden]) .strip [data-do=panel],
+#project.autoZoom :is([data-do=zoom],[data-do=equalize]),
+#project .pane:not(.unassigned) > .strip .stripActions [data-do=close-pane],
+#project .unassigned > .strip :is(.tabSurface,.newTab) { display:none; }
+#project .seam { touch-action:none; }
+#project .seam:focus-visible { outline:2px solid var(--primary); }
+.dropZone.insertion { background:var(--blue); border:0; }
+@container pane (width < 290px) {
+  #project .strip { gap:0; padding-left:3px; }
+  #project .stripActions { gap:0; }
+  #project :is(.stripActions,.newTab) .icon { width:19px; }
+  #project .tabBody { padding:0 3px; gap:3px; }
+  #project .tabLogo { display:none; }
+}
+@container pane (width < 205px) {
+  #project .pane:not(.unassigned) .strip [data-do=equalize] { display:none; }
+  #project .tabs { gap:2px; }
+}
+@container pane (width < 365px) {
+  #shell:is(.fold,.autofold) #project .firstStrip { padding-left:4px; margin-top:36px; }
+}
+
+/* landing/SplitPaneLanding.tsx: 380px card, 16px side inset, 40px foot. */
+.splitLanding { flex:1; justify-content:center; align-items:center; padding:16px 16px 40px; }
+.landingCard {
+  width:100%; max-width:380px; max-height:100%; overflow:hidden; background:var(--card);
+  box-shadow:var(--lift); border:1px solid var(--input); border-radius:12px;
+}
+.landingCard label { flex:none; height:40px; padding:0 12px; color:var(--muted); border-bottom:1px solid var(--line); }
+.landingCard input { width:100%; padding:0; font-size:14px; color:var(--fg); }
+.landingCard [role=listbox] { padding:4px; max-height:300px; }
+.landingCard .option { width:100%; height:32px; padding:0 8px; gap:8px; font-size:13px; border-radius:7px; text-align:left; }
+.landingCard .option[aria-selected=true] { background:var(--f10); }
+.landingCard .option small { max-width:40%; }
+.landingCard [data-part=monogram] { flex:none; }
+.landingCard .muted { padding:10px; text-align:center; }
+@container pane (width < 300px) {
+  .splitLanding { padding-inline:6px; }
+  .landingCard .option { gap:4px; padding-inline:4px; }
+  .landingCard .option small { display:none; }
+}
+
+/* onboarding/landing/landing-layout.tsx: brand, action pair and shortcut keys. */
+.paneHome { display:flex; flex:1; padding:36px 16px; }
+.paneHome > div { margin:auto; display:flex; flex-direction:column; align-items:center; gap:16px; width:100%; max-width:512px; }
+.paneHome > div > svg { border-radius:18px; box-shadow:0 8px 14px -6px #0006; }
+.paneHome h1 { font-size:28px; line-height:34px; font-weight:700; margin:0; letter-spacing:-.025em; }
+.paneHome [data-do=settings] { color:var(--blue); }
+.homeActions { justify-content:center; flex-wrap:wrap; gap:10px; }
+.homeActions .outline { height:36px; border-radius:8px; font-size:14px; font-weight:500; padding:0 16px; border:1px solid var(--line); }
+.homeKeys { margin-top:24px; width:100%; max-width:320px; color:var(--muted); font-size:14px; }
+.homeKeys .row { gap:4px; }
+.homeKeys .row + .row { margin-top:8px; }
+.homeKeys kbd { font:12px/20px system-ui; text-align:center; min-width:22px; background:var(--f6); border:1px solid var(--line); border-radius:5px; }
