@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bot 交付</title>
+  <script>
+    const theme = new URLSearchParams(location.search).get('theme');
+    for (const name of ['workbench', 'mod-bots']) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet'; link.href = `/${name}.css?theme=${theme === 'dark' ? 'dark' : 'light'}`;
+      document.head.append(link);
+    }
+    document.documentElement.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
+  </script>
+</head>
+<body>
+  <!-- Orca 左栏 + OpenBot 计划和验收区；T3 Dialog 仅演示宿主收到的预填内容。 -->
+  <main class="col grow"></main><div id="toast" hidden role="status"></div>
+  <dialog class="dialog"><div class="dialogBody"><h2>追问</h2><textarea class="field" aria-label="会话预填"></textarea><button class="end">关闭</button></div></dialog>
+  <script type="module">
+    import { mount } from '/mod-bots.js';
+    import { say } from '/ui.js';
+    const dialog = document.querySelector('dialog');
+    dialog.querySelector('button').onclick = () => dialog.close();
+    const cleanup = await mount(document.querySelector('main'), {
+      async api(method, path, data) {
+        if (path === '/api/view') return { attention: [], recent: [{ title: '巡检完成：账号状态正常' }], upcoming: [], summary: { tick: { lastRunAt: '2026-12-13T14:00:00Z' } } };
+        if (path === '/api/comments') return { pending: [] };
+        if (path === '/api/wb/assets/list') return { assets: [] };
+        const r = await fetch(path, { method, credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        const json = await r.json(); if (!r.ok) throw Error(json.error); return json;
+      },
+      toast: say,
+      openExternal: url => say('离线预览，未打开：' + url),
+      openSession(projectId, prefill) {
+        if (projectId !== null) throw Error('追问不应携带项目');
+        dialog.querySelector('textarea').value = prefill; dialog.showModal();
+      },
+      openPatrol: () => say('离线预览：工作台将打开已有的运营巡检 Bot。'),
+    });
+    window.addEventListener('pagehide', cleanup, { once: true });
+  </script>
+</body>
+</html>

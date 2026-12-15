@@ -1,0 +1,83 @@
+/* workbench.css already ships the prototype's T3 tokens and OpenBot
+   .botRow, .routine, .delivery, .botInput and .botSettings rules. */
+.wbBots { display:flex; container:botModule/inline-size; min-height:0; }
+.wbBots > .wbBotRows {
+  flex:none; width:var(--w); padding-top:8px; background:var(--side);
+  --row-active:color-mix(in srgb,var(--fg) 10%,var(--side));
+  --row-hover:color-mix(in srgb,var(--row-active) 45%,var(--side));
+}
+@media(prefers-color-scheme:dark){ .wbBots > .wbBotRows { --row-active:#212121; } }
+.wbBots > .botView { border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+.wbBots .avatar { width:18px; height:18px; }
+.wbBotRows .botRow .avatar { width:46px; height:46px; }
+.wbBots .marker .avatar { width:16px; height:16px; }
+.wbBots .settingsBody .avatar { width:72px; height:72px; }
+:is(.wbBots,.wbBotRows) .avatar svg { width:100%; height:100%; }
+.wbBotRows .botMark svg { width:12px; height:12px; }
+:is(.wbBots,.wbBotRows) .avatar[data-avatar=topic] .botLetter { background:#d84a00; }
+:is(.wbBots,.wbBotRows) .avatar[data-avatar=retro] .botLetter { background:#7541db; }
+.wbBots .botHead button { max-width:100%; }
+.wbBots :is(.routine,.delivery,.deliveryMeta,.picker) { overflow-wrap:anywhere; }
+.wbBots :is(.times,.facts dd,.schedule) { flex-wrap:wrap; }
+.wbBots .times { justify-content:space-between; gap:6px 16px; font-size:13px; }
+.wbBots .deliveryMeta { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; color:var(--sub); font-size:12px; }
+.wbBots .deliveryMeta .source { color:var(--link); padding:0; min-height:20px; white-space:normal; text-align:left; }
+.wbBots .report summary { cursor:pointer; }
+.wbBots .report summary svg { display:inline; vertical-align:middle; }
+.wbBots .verdict { max-width:55%; }
+.wbBots .marker select { cursor:pointer; max-width:100%; color:var(--secondary); border-radius:8px; padding:3px; }
+.wbBots .marker select:hover { background:var(--f6); }
+.wbBots .botSettings { flex:none; }
+.wbBots .botSettings .pageTitle { height:38px; flex:none; padding:0 16px; font-weight:500; }
+.wbBots .settingsBody label { flex:none; }
+.wbBots .schedule input { flex:1; }
+.wbBots .returnForm { display:grid; gap:8px; }
+.wbBots .returnForm button { justify-self:end; }
+.wbBots .picker { width:min(280px,100%); margin-left:auto; max-height:220px; overflow:auto; padding:4px; border:1px solid var(--hair); background:var(--raised); border-radius:12px; box-shadow:var(--shadow); }
+.wbBots .picker .option { width:100%; white-space:normal; text-align:left; }
+.botRow .botHeading strong { margin-right:auto; }
+.botRow .botHeading time { font-size:12px; font-variant-numeric:tabular-nums; }
+.botUnread { background:var(--primary); width:8px; height:8px; flex:none; border-radius:50%; align-self:center; }
+.botExcerpt { display:flex; align-items:center; gap:6px; }
+.botExcerpt .botPreview { min-width:0; flex:1; }
+.botExcerpt .botBadge { font-size:11px; line-height:16px; }
+.botView .botControls,.botView .timeline .botLane { width:100%; max-width:736px; margin:0 auto; }
+.botView .timeline { padding:16px 20px; }
+.botView .timeline .lane { padding-bottom:26px; }
+.botView .timeline .turn { font-size:14px; }
+.botView .botInput { padding-left:16px; margin:0; }
+.botView .botInput textarea { padding:0; min-width:0; resize:none; }
+.botView .botInput .pillButton { flex:none; }
+.botView [data-chat=stop] { color:var(--red); background:var(--f6); }
+.botQueue { max-height:96px; overflow:auto; }
+.botQueue>div,.botFailure,.botReference { padding:2px 12px; font-size:13px; color:var(--sub); }
+.botFailure strong { color:var(--red); flex:none; }
+.botReference button { max-width:100%; }
+.botHead .botModel { height:28px; border:1px solid var(--hair); padding-inline:10px; gap:4px; }
+.botHead .botModel select { field-sizing:content; max-width:165px; min-width:0; color:var(--obtext); cursor:pointer; font:inherit; }
+.botHead .botModel select:disabled { cursor:default; }
+.botHead .botModel select+select { padding-left:4px; border-left:1px solid var(--hair); }
+.botView .botHead .botModel { flex:0 1 auto; min-width:0; }
+.botHead .botModel span { display:flex; }
+.patrol .botModel { margin-left:0; }
+@container bot (max-width:520px) {
+  .botHead .botModel select { max-width:78px; }
+  .botHead .botModel { padding-inline:3px; gap:0; }
+  .botHead .botModel span,.patrol .smallAvatar { display:none; }
+  .botView .botHead { padding-left:0; gap:0; }
+  .botView .botHead button { padding-inline:6px; }
+  .botView .timeline { padding-inline:10px; }
+}
+.wbBots :is(select,textarea,input):focus-visible { outline:2px solid var(--primary); outline-offset:1px; }
+@container botModule (max-width:740px) {
+  .wbBots > .wbBotRows { width:76px; }
+  .wbBots > .wbBotRows .botCopy { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; }
+}
+@container bot (max-width:450px) {
+  .wbBots .routine header { flex-wrap:wrap; }
+  .wbBots .routine header .grow { min-width:130px; }
+  .wbBots .botFeed { padding-inline:8px; }
+  .wbBots .verdict { max-width:100%; }
+  .wbBots .facts { grid-template-columns:1fr; }
+  .wbBots .facts dt { border-bottom:none; padding-bottom:0; }
+}
