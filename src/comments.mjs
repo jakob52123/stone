@@ -1,11 +1,13 @@
 import { randomInt } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { available, call, login, requireAvailable, requireLive, requireNickname } from './adapters.mjs';
-import { decide, prefilter } from './ai.mjs';
+import { readFileSync } from 'node:fs';
+import { pausedAll, requireAutoReply, requireUnpaused } from './app-controls.mjs';
+import { decide, parseDecision, prefilter } from './ai.mjs';
 export { replyBlocked } from './ai.mjs';
 import { notify } from './notify.mjs';
 import { bj, DAY, HOUR, MINUTE } from './time.mjs';
-import { nextLocal } from './publish.mjs';
+import { guardLocal, localWindow, nextLocal } from './publish.mjs';
 
 export const keyOf = row => JSON.stringify([row.platform, String(row.postId), String(row.commentId)]);
 const validId = id => (typeof id === 'string' && id.trim()) || Number.isSafeInteger(id);
@@ -27,10 +29,10 @@ export function replyDelay(last, now) {
   return Math.max(0, last + randomInt(3000, 8001) - now);
 }
 
-// The lock keeps the queue stable until we yield to tick. Do not start another
-// decision, login or reply once a local publication is due.
+// The queue is stable under the writer lock. Reserve the full upload window
+// before starting a potentially long read, login or reply, not just the due time.
 function deadline(store, local) {
-  return Math.min(store.now() + 10 * MINUTE, local);
+  return Math.min(store.now() + 10 * MINUTE, local - localWindow);
 }
 
 const codes = /\[[^\[\]\s]{1,6}\]/gu;
@@ -86,6 +88,10 @@ export const commentMode = (store, live) => !live ? 'dry-run' : store.config.com
 async function maintain(store, platform, mode, wait, escalations, local) {
   const until = deadline(store, local);
   const live = mode !== 'dry-run';
+  function running() {
+    requireUnpaused(store.home);
+    if (mode === 'live') requireAutoReply(store.home);
+  }
   const rows = store.ledger();
   if (live && store.meta.ledgerCorrupt?.length) {
     if (!store.meta.ledgerNotified) {
@@ -97,7 +103,9 @@ async function maintain(store, platform, mode, wait, escalations, local) {
     return false;
   }
   if (store.now() >= until) return 'deferred';
+  running();
   const result = await call(store, platform, 'comments', { sinceHours: 72, maxPosts: 20 });
+  running();
   const valid = result.ok && Array.isArray(result.comments);
   if ((!valid || result.partial) && available(store, platform)) {
     await warnRead(store, platform, result, valid);
@@ -119,10 +127,11 @@ async function maintain(store, platform, mode, wait, escalations, local) {
   let { count, last } = quota(rows, platform, store.now());
   let ok = true;
   for (const c of result.comments) {
+    running();
     if (store.now() >= until) return 'deferred';
     if (!validId(c?.postId) || !validId(c.commentId) || typeof c.text !== 'string') continue;
     const entry = { mode, platform, postId: c.postId, postTitle: c.postTitle, postUrl: postLink(c),
-      commentId: c.commentId, author: c.author, uid: c.uid, text: c.text };
+      commentId: c.commentId, author: c.author, uid: c.uid, text: c.text, commentAt: c.time };
     const key = keyOf(entry);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -179,12 +188,17 @@ async function maintain(store, platform, mode, wait, escalations, local) {
       if (delay > 0) await wait(Math.min(delay, Math.max(0, until - store.now())));
     }
     if (store.now() >= until) return 'deferred';
+    running();
     if (!await login(store, platform)) return false;
+    running();
     if (store.now() >= until) return 'deferred';
     entry.reply = ai.text;
     // A crash or timeout consumes quota and permanently blocks a second send for this key.
-    if (live) store.record({ ...entry, status: 'sending' });
-    const r = await call(store, platform, 'reply', { postId: c.postId, commentId: c.commentId, text: ai.text, mode }, { live, pauseContext: excerpt(c) });
+    const r = await call(store, platform, 'reply', { postId: c.postId, commentId: c.commentId, text: ai.text, mode }, { live, pauseContext: excerpt(c), beforeClick: live ? () => {
+      running();
+      store.record({...entry,status:'sending'});
+    } : undefined });
+    if (r.pausedBeforeClick) throw Object.assign(Error(r.error), { code:'PAUSED_ALL' });
     if (!live) console.log([`${platform} reply: ${r.status}`, r.cidField && `cid: ${r.cidField}`, r.diagnostics && JSON.stringify(r.diagnostics), r.error || r.reason, ...r.shots].filter(Boolean).join(' · '));
     count++;
     last = store.now();
@@ -213,10 +227,78 @@ async function maintain(store, platform, mode, wait, escalations, local) {
       if (!available(store, platform)) return false;
     }
   }
+  running();
   return ok;
 }
 
+// A later preview must never hide an earlier irreversible ledger entry.
+export function commentLists(rows) {
+  const pending = new Map(), done = new Map(), closed = new Set();
+  for (const r of rows) {
+    const key = keyOf(r);
+    if (r.mode === 'live' && r.status !== 'retry' || r.mode === 'draft' && r.status === 'skip') {
+      closed.add(key); pending.delete(key);
+      if (['replied','already_replied'].includes(r.status)) done.set(key,r);
+    } else if (!closed.has(key) && ['drafted','dry_run_filled','escalate'].includes(r.status)) pending.set(key,r);
+  }
+  return { pending:[...pending.values()].reverse(), replied:[...done.values()].reverse() };
+}
+
+export async function commentAction(store, action, options) {
+  const {platform, post, comment, live} = options;
+  const rows = store.ledger();
+  if (store.meta.ledgerCorrupt?.length) throw new Error('评论台账损坏，请先修复');
+  const key = keyOf({platform,postId:post,commentId:comment});
+  const row = commentLists(rows).pending.find(r => keyOf(r) === key);
+  if (!row) throw new Error('此评论不在待回复列表，不能重复处理');
+  const {at, status, reply:previous, ...source} = row;
+  const entry = {...source, mode:'live'};
+  if (action === 'skip') { store.record({...entry,status:'skip',reason:'本人选择不回'}); return true; }
+  if (action !== 'reply') throw new Error('未知评论操作');
+  requireLive(live); requireUnpaused(store.home); requireAvailable(store,platform); requireNickname(store,platform);
+  const blocked = prefilter(row.text);
+  if (blocked) throw new Error(blocked.reason);
+  const text = readFileSync(options['text-file'], 'utf8');
+  const decision = parseDecision(JSON.stringify({decision:'reply',text,reason:'本人确认'}), store.config, row.text);
+  if (decision.decision !== 'reply' || decision.text !== text) throw new Error(decision.blockReason || '回复含需修改的字符或首尾空白');
+  const {count,last} = quota(rows,platform,store.now());
+  if (count >= store.config.commentsDailyLimit) throw new Error('今日回复配额已用完');
+  const recent = rows.filter(r => r.platform === platform && r.mode === 'live' && ['sending','replied'].includes(r.status) && Date.parse(r.at) > store.now()-DAY);
+  if (recent.some(r => sameAuthor(r,row) || (r.reply && replyKey(r.reply) === replyKey(text)))) throw new Error('今日已回复此作者或发送过相同内容');
+  const local = nextLocal(store);
+  const check = () => {
+    requireUnpaused(store.home);
+    guardLocal(store, local);
+  };
+  check();
+  if (!await login(store,platform)) throw new Error('账号核对未通过');
+  check();
+  const result = await call(store,platform,'comments',{sinceHours:72,maxPosts:20});
+  const matches = result.comments?.filter(c => keyOf({...c,platform}) === key);
+  const c = matches?.[0];
+  if (!result.ok || result.partial || matches?.length !== 1 || c.replied !== false || c.replyable !== true || !sameAuthor(c,row) || c.text !== row.text) throw new Error('无法确认原评论仍可回复，请刷新');
+  check();
+  if (last) await sleep(replyDelay(last,store.now()));
+  check();
+  entry.reply = text;
+  const r = await call(store,platform,'reply',{postId:c.postId,commentId:c.commentId,text,mode:'live'},{live:true,pauseContext:excerpt(c),beforeClick:()=>store.record({...entry,status:'sending'})});
+  if (r.pausedBeforeClick) throw Error(r.error);
+  if (r.ok && r.status === 'replied') { store.record({...entry,status:'replied',attempted:true,shots:r.shots}); return true; }
+  const reason = r.reason || r.error || '结果待核对，请勿重发';
+  store.record({...entry,status:'escalate',attempted:r.attempted !== false,reason,shots:r.shots});
+  if (available(store,platform) && ['unknown','runner_error'].includes(r.status)) {
+    store.meta.paused[platform] = {at:store.timestamp(),message:'回复结果不明，请核对后重新检查',shots:r.shots}; store.saveMeta();
+  }
+  await notify(store,platform,'escalate',`${excerpt(c)} · ${reason}`);
+  return false;
+}
+
 export async function runComments(store, { platform, live, scheduled = false, wait = sleep }) {
+  if (!scheduled && pausedAll(store.home)) {
+    console.error('已暂停');
+    return false;
+  }
+  requireUnpaused(store.home);
   const mode = commentMode(store, live);
   if (mode === 'draft' && !scheduled) throw new Error('评论自动回复未开启（config.commentsAutoReply=false），本次不回复');
   if (live) requireLive(live);
@@ -236,7 +318,10 @@ export async function runComments(store, { platform, live, scheduled = false, wa
       await notify(store, name, 'escalate', `新增 ${escalations.length} 条待处理：${escalations.slice(0, 2).join('；')}，详见 report`);
     }
     if (result === 'deferred') {
-      if (!live) console.log(local <= store.now() ? `本机定时 ${bj(local).slice(-5)} 已到点或即将到点，本轮评论跳过，请稍后再试` : '本轮评论已达 10 分钟时限，请稍后再试');
+      if (!scheduled && local - store.now() <= localWindow) {
+        console.error(`本机定时 ${bj(local).slice(-5)} 已到点或即将到点，本轮评论跳过，请稍后再试`);
+        ok = false;
+      } else if (!scheduled) console.log('本轮评论已达 10 分钟时限，请稍后再试');
       continue;
     }
     store.meta.lastComments[`${name}/${mode}`] = store.timestamp();

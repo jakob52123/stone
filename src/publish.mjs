@@ -1,5 +1,6 @@
 import { available, call, login, pause, requireAvailable, requireLive, requireNickname } from './adapters.mjs';
-import { createHash } from 'node:crypto';
+import { pausedAll, requireUnpaused } from './app-controls.mjs';
+import { createHash, randomUUID } from 'node:crypto';
 import { lintCopy } from './copy/lint.mjs';
 import { findDuplicate } from './jobs.mjs';
 import { mediaFor, mediaMatches, permissionAdvice, protectedMedia } from './media.mjs';
@@ -10,6 +11,7 @@ import { bj, delivery, MINUTE, parseSchedule } from './time.mjs';
 
 const changedMedia = '视频/封面在 dry-run 后被改动，拒绝发送，请重新 dry-run';
 const changedCopy = '文案或发布参数在 dry-run 后发生变化，请重新 dry-run 和授权';
+export const localWindow = 30 * MINUTE;
 const grace = 30 * MINUTE;
 
 function copyDigest({ aiDeclared, video, cover }, { title, desc, tags, visibility, scheduleAt, platformExtra }) {
@@ -111,6 +113,7 @@ async function dryRun(store, job, t) {
 
 async function checkAccount(store, job, t) {
   requireNickname(store, t.platform);
+  requireUnpaused(store.home);
   if (await login(store, t.platform)) return true;
   t.lastError = '发布前账号核对失败';
   store.saveJob(job);
@@ -201,6 +204,7 @@ async function send(store, job, t, live) {
   if (!lint.ok) return hold(store, job, t, `文案校验失败：${lint.issues.map(i => i.reason).join('；')}，请重新 dry-run 和授权`, 'copy_changed');
   const duplicate = findDuplicate(store, job, t);
   if (duplicate) return hold(store, job, t, duplicate, 'duplicate');
+  requireUnpaused(store.home);
   if (!await checkPlatformPosts(store, job, t)) return false;
   try {
     if (!mediaMatches(job, t.dryRun?.media)) return hold(store, job, t, changedMedia, 'media_changed');
@@ -211,12 +215,13 @@ async function send(store, job, t, live) {
   // The login, readback and hashing also take time. Recheck both boundaries just before begin.
   if (!due(store, job, t)) return true;
   if (overdue(store, t)) return hold(store, job, t, tooLate);
-  t.attemptAt = store.timestamp();
-  t.misses = 0;
-  t.firstMissAt = null;
-  t.lastError = null;
-  change(store, job, t, 'begin');
-  const r = await call(store, t.platform, 'publish', parameters(job, t, 'live', t.delivery), { live });
+  requireUnpaused(store.home);
+  const r = await call(store, t.platform, 'publish', parameters(job, t, 'live', t.delivery), { live, beforeClick() {
+    t.attemptAt = store.timestamp();
+    t.misses = 0; t.firstMissAt = null; t.lastError = null;
+    change(store, job, t, 'begin');
+  } });
+  if (r.pausedBeforeClick) throw Object.assign(Error(r.error), { code:'PAUSED_ALL' });
   t.shots.push(...r.shots);
   const submitted = r.ok && r.status === 'submitted' && ([r.evidence?.url, r.evidence?.message, r.evidence?.id]
     .some(s => typeof s === 'string' && s.trim()) || Number.isSafeInteger(r.evidence?.id));
@@ -235,6 +240,7 @@ async function send(store, job, t, live) {
   if (t.platform === 'kuaishou' && r.draftLeft) warnings.push('快手留有未发布草稿，放弃后才能再发');
   if (warnings.length) await notify(store, t.platform, 'needs_attention', `${job.id} ${t.title}：${warnings.join('；')}`);
   if (!available(store, t.platform)) return false;
+  requireUnpaused(store.home);
   const result = await readback(store, job, t);
   return result.ok && t.state !== 'unknown' && t.state !== 'needs_attention';
 }
@@ -251,7 +257,9 @@ async function authorize(store, job, t, live, proof) {
   if (copyDigest(job, t) !== t.dryRun?.copyDigest) return hold(store, job, t, changedCopy, 'copy_changed');
   checkExpiry(store, t);
   if (!await checkAccount(store, job, t)) return false;
+  requireUnpaused(store.home);
   checkExpiry(store, t);
+  if (proof || kindFor(store, t) !== 'local') guardLocal(store);
   if (proof) {
     (t.priorAttempts ??= []).push(t.attemptAt);
     t.attemptAt = null;
@@ -272,6 +280,7 @@ async function authorize(store, job, t, live, proof) {
 }
 
 export function nextLocal(store) {
+  if (pausedAll(store.home)) return Infinity;
   let next = Infinity;
   const events = store.events();
   for (const job of store.jobs()) for (const t of job.targets) {
@@ -283,20 +292,45 @@ export function nextLocal(store) {
   return next;
 }
 
-function guardLocal(store) {
-  const next = nextLocal(store), now = store.now();
-  if (next <= now) throw new Error(`有本机定时 ${bj(next).slice(-5)} 已到点但尚未发送（请确认 tick 在运行），请稍后再试`);
-  const minutes = Math.ceil((next - now) / MINUTE);
-  if (minutes <= 30) throw new Error(`${minutes} 分钟后有本机定时，请稍后再试`);
+export function guardLocal(store, next = nextLocal(store)) {
+  const now = store.now();
+  if (next - now > localWindow) return;
+  const message = next <= now
+    ? `有本机定时 ${bj(next).slice(-5)} 已到点但尚未发送（请确认 tick 在运行），请稍后再试`
+    : `${Math.ceil((next - now) / MINUTE)} 分钟后有本机定时，请稍后再试`;
+  throw Object.assign(new Error(message), { code:'LOCAL_WINDOW' });
+}
+
+// The panel reviews whole jobs. On a separate review request, move only an
+// untouched prefill to a new job, under the writer lock. No authorization is
+// copied. Save the successor first: even a crash leaves duplicate checks on.
+export function splitReviewTarget(store, job, platform) {
+  const t = job.targets.find(x => x.platform === platform);
+  if (t?.state !== 'dry_run_ok' || t.holdReason || !job.targets.some(x => !['dry_run_ok', 'cancelled', 'planned'].includes(x.state))) return;
+  const events = store.events(), facts = checkedReplay(store, job.id, t, events);
+  if (facts.begun || facts.attempted || facts.post || facts.ambiguous || t.attemptAt || t.authorizedAt ||
+      t.authDigest || !t.shots?.length || copyDigest(job, t) !== t.dryRun?.copyDigest) throw Error('预填已变更');
+  const duplicate = findDuplicate(store, job, t);
+  if (duplicate) throw Error(duplicate);
+  const created = events.find(e => e.type === 'created' && e.jobId === job.id);
+  const allowDuplicate = created?.allowDuplicate?.[platform] === true ? { [platform]:true } : {};
+  const id = `job-${randomUUID()}`, target = { ...t, state:'planned' };
+  const { video, cover, aiDeclared, videoIdentity } = job;
+  const next = { id, createdAt:store.timestamp(), video, cover, aiDeclared, videoIdentity, allowDuplicate, targets:[target] };
+  store.saveJob(next);
+  store.event({ type:'created', jobId:id, splitFrom:job.id, allowDuplicate, videoIdentity:job.videoIdentity, titles:{ [platform]:t.title } });
+  change(store, next, target, 'dry_ok');
+  change(store, job, t, 'cancel');
+  return id;
 }
 
 export async function publish(store, job, { platform, live }) {
-  if (live) requireLive(live);
+  if (live) { requireLive(live); requireUnpaused(store.home); }
   const targets = job.targets.filter(t => !platform || t.platform === platform);
   if (!targets.length) throw new Error('任务不包含指定平台');
   const events = store.events();
   for (const t of targets) checkedReplay(store, job.id, t, events);
-  if (!live || targets.some(t => kindFor(store, t) !== 'local')) guardLocal(store);
+  if (!live) guardLocal(store);
   if (!live && job.aiDeclared !== true) throw new Error('aiDeclared 必须为 true');
   for (const t of targets) {
     if (live) requireNickname(store, t.platform);
@@ -310,10 +344,27 @@ export async function publish(store, job, { platform, live }) {
   }
   const duplicate = findDuplicate(store, job, targets);
   if (duplicate) throw new Error(duplicate);
-  let ok = true;
+  // Queue this batch's local schedules first, independent of spec order.
+  // A window rejection applies only to the affected target, not its peers.
+  const results = [];
+  if (live) targets.sort((a, b) => Number(kindFor(store, b) === 'local') - Number(kindFor(store, a) === 'local'));
   for (const t of targets) {
-    if (!live || kindFor(store, t) !== 'local') guardLocal(store);
-    if (!live && t.holdReason) {
+    if (live) {
+      requireUnpaused(store.home);
+      let ok = false, deferred = false;
+      try {
+        if (kindFor(store, t) !== 'local') guardLocal(store);
+        ok = await authorize(store, job, t, live);
+      } catch (error) {
+        if (error.code !== 'LOCAL_WINDOW') throw error;
+        deferred = true;
+        console.error(`${t.platform}: ${error.message}`);
+      }
+      results.push({ platform:t.platform, state:t.state, ok, deferred });
+      continue;
+    }
+    guardLocal(store);
+    if (t.holdReason) {
       delete t.holdReason;
       delete t.authorizedAt;
       delete t.authorizedNickname;
@@ -321,13 +372,14 @@ export async function publish(store, job, { platform, live }) {
       delete t.delivery;
       change(store, job, t, 'invalidate_media'); // revoke before any new upload
     }
-    const success = live ? await authorize(store, job, t, live) : await dryRun(store, job, t);
-    if (!success) ok = false;
+    results.push({ ok:await dryRun(store, job, t) });
   }
-  return ok;
+  if (live) console.log('AUTOPUB_TARGETS ' + JSON.stringify(results));
+  return results.every(r => r.ok);
 }
 
 export async function retry(store, job, { platform, force, live }) {
+  if (live) requireUnpaused(store.home);
   if (!force || !platform) throw new Error('retry 需要 --platform 和 --force');
   if (live) requireLive(live);
   const t = job.targets.find(t => t.platform === platform);
@@ -345,6 +397,7 @@ export async function retry(store, job, { platform, force, live }) {
     if (duplicate) throw new Error(duplicate);
     checkExpiry(store, t);
   }
+  if (live) requireUnpaused(store.home);
   const { absent, ok } = await readback(store, job, t);
   if (!live && ok && t.state.startsWith('verified_')) return true;
   if (!absent) throw new Error('未确认作品不存在，拒绝重试');
@@ -368,6 +421,7 @@ export async function dispatchDue(store, live, attempted = new Set()) {
   }
   queue.sort((a, b) => String(a.t.scheduleAt ?? '').localeCompare(String(b.t.scheduleAt ?? '')));
   for (const { job, t, facts } of queue) {
+    requireUnpaused(store.home);
     if (store.tickSkipped?.has(t.platform)) {
       // A removed nickname still invalidates the prior grant; no browser calls on this platform.
       if (t.authorizedNickname) await authorized(store, job, t);

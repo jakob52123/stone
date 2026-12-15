@@ -9,6 +9,7 @@ import { blockedQueue, dispatchDue } from './publish.mjs';
 import { reconcile } from './reconcile.mjs';
 import { writeReport } from './report.mjs';
 import { atomic, eventWriter } from './storage.mjs';
+import { pausedAll, requireUnpaused } from './app-controls.mjs';
 import { HOUR, MINUTE } from './time.mjs';
 
 export function heartbeat(store, live, ok, error = null) {
@@ -52,6 +53,7 @@ export async function tickError(home, error, store, now = Date.now, ownsLock = f
 }
 
 export async function browserBusy(store, error, live) {
+  if (live && pausedAll(store.home)) return;
   const owner = error.owner ?? {}, key = `${owner.pid}/${owner.startedAt}`;
   const busy = store.meta.browserBusy?.key === key ? store.meta.browserBusy : {key, since:store.now(), count:0};
   busy.count++; store.meta.browserBusy = busy; store.saveMeta();
@@ -60,11 +62,23 @@ export async function browserBusy(store, error, live) {
   if (age > HOUR || store.now()-busy.since > 2*store.config.tickMinutes*MINUTE) {
     await attentionOnce(store,'tick',`浏览器锁被 ${label} 占用，tick 已连续跳过 ${busy.count} 轮`, `browser.lock/${key}`);
   }
-  if (live) await blockedQueue(store,label,age);
+  if (live && !pausedAll(store.home)) await blockedQueue(store,label,age);
 }
 
 export async function tick(store, live) {
   if (live) requireLive(live);
+  if (pausedAll(store.home)) return true;
+  try {
+    return await runTick(store, live);
+  } catch (error) {
+    // An intentional stop is not a tick failure. Leave outstanding work for
+    // the next tick; never throw away a result already returned by an adapter.
+    if (['PAUSED_ALL', 'AUTO_REPLY_OFF'].includes(error.code)) return true;
+    throw error;
+  }
+}
+
+async function runTick(store, live) {
   delete store.meta.browserBusy;
   store.roundDrafts = 0;
   for (const warning of fileWarnings(store,store.jobs(),store.events())) await attentionOnce(store,'tick',warning);
@@ -78,7 +92,11 @@ export async function tick(store, live) {
   }
   const dispatched = await dispatchDue(store, live);
   // Newly dispatched jobs have already had their first readback in send().
-  let ok = await reconcile(store, dispatched.attempted) && dispatched.ok && !store.tickSkipped.size;
+  const skip = { has(key) {
+    requireUnpaused(store.home);
+    return dispatched.attempted.has(key);
+  } };
+  let ok = await reconcile(store, skip) && dispatched.ok && !store.tickSkipped.size;
   for (const platform of enabled) {
     if (!available(store, platform)) continue;
     const last = store.meta.lastComments[`${platform}/${commentMode(store, live)}`];
@@ -89,6 +107,7 @@ export async function tick(store, live) {
   }
   for (const platform of enabled) {
     if (!available(store, platform)) continue;
+    requireUnpaused(store.home);
     const last = store.meta.logins[platform]?.at;
     if ((!last || store.now() - Date.parse(last) >= 6 * HOUR) && !await login(store, platform)) ok = false;
   }

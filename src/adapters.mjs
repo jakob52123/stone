@@ -1,5 +1,6 @@
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { requireUnpaused } from './app-controls.mjs';
 import { bj, MINUTE } from './time.mjs';
 import { runAdapter, requireLive } from '../bin/run-adapter.mjs';
 import { notify } from './notify.mjs';
@@ -64,7 +65,7 @@ export async function withKuaishouScan(store, run) {
   }
 }
 
-export async function call(store, platform, action, params, { live = false, jobId, pauseContext } = {}) {
+export async function call(store, platform, action, params, { live = false, jobId, pauseContext, beforeClick } = {}) {
   const { nickname } = checkPlatform(store.config, platform);
   const expectedNickname = action === 'publish' && params.mode === 'live' ? params.expectedNickname : nickname;
   if (action !== 'login') requireAvailable(store, platform);
@@ -78,13 +79,17 @@ export async function call(store, platform, action, params, { live = false, jobI
   store.event({ type: 'adapter_start', ...context });
   let r;
   try {
+    if (params.mode === 'live') requireUnpaused(store.home);
+    // No await between this check and the durable begin/sending marker.
+    if (beforeClick) { try { beforeClick(); } catch(e) { e.markerFailed = true; throw e; } }
     const run = extra => runAdapter(platform, action, { ...params, expectedNickname, shotDir, ...extra }, { live: live && params.mode === 'live' });
     r = platform === 'kuaishou' && action === 'publish'
       ? await withKuaishouScan(store, needScanFile => run({ needScanFile }))
       : await run();
     if (typeof r?.ok !== 'boolean') throw new Error('适配器没有返回合法结果');
   } catch (e) {
-    r = { ok: false, status: 'runner_error', error: e.message };
+    if (e.markerFailed) throw e;
+    r = e.code === 'PAUSED_ALL' ? {ok:false,status:'failed',attempted:false,pausedBeforeClick:true,error:e.message} : { ok: false, status: 'runner_error', error: e.message };
   }
   r.shots = Array.isArray(r.shots) ? r.shots.filter(s => typeof s === 'string') : [];
   if (action === 'publish' && params.mode === 'live' && r.attempted !== false && r.status === 'needs_user' && !r.reason?.includes('勿再点发表')) {

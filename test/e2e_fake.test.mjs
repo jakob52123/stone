@@ -93,6 +93,13 @@ printf '%s' "$FAKE_OUTPUT"
     ledger: () => rows('comments/ledger'), report: () => read(file('data/report.md')), notifications: () => read(file('notifications')) };
 }
 
+test('WB-06 持锁回读期间暂停，不记 begin 或点击', t => {
+  const h=setup(t), id=h.ready(); h.env.FAKE_PAUSE_DURING='readback';
+  assert.match(h.fail('publish',id,'--live'),/暂停/);
+  assert.equal(h.target(id).state,'queued');assert.ok(!h.target(id).attemptAt);
+  assert.equal(h.calls('publish','live').length,0);
+});
+
 test('create → dry-run → live → unknown → reconcile → verified_scheduled; never publish twice', t => {
   const h = setup(t);
   h.use('unknown');
@@ -671,16 +678,19 @@ test('comment-inject-1: 原文预筛不交给 AI，分隔标记不能被评论�
   assert.equal(h.calls('reply').length, 0);
 });
 
-test('comment-lock-1: 读取评论中途到点，本轮让出给 dispatchDue 且不消耗评论', t => {
+test('comment-lock-1: 临近到点不启动长读取，到点下一轮先派发', t => {
   const h = setup(t);
   const id = h.ready('2027-03-14 17:01');
   h.run('publish', id, '--live');
   h.comments();
-  h.env.FAKE_READ_MINUTES = '1';
+  h.env.FAKE_READ_MINUTES = '22';
   h.run('tick', '--live');
-  assert.equal(h.calls('comments').length, 1);
+  assert.equal(h.calls('comments').length, 0);
   assert.equal(h.calls('reply').length, 0);
   assert.equal(h.ledger().length, 0);
+  assert.equal(h.target(id).state, 'queued');
+  h.minutes(1);
+  h.run('tick', '--live');
   assert.equal(h.calls('publish', 'live').length, 1);
   assert.equal(h.target(id).state, 'verified_published');
 });
@@ -1139,11 +1149,11 @@ test('ap12-schedule-3: 队列 30 分钟内到点禁止预填和原生发布，�
   assert.equal(h.calls('publish','live').length,0);
 });
 
-test('ap12-schedule-3: 评论 dry-run 读取期间本机到点，不再预填', t => {
+test('ap12-schedule-3: 评论 dry-run 在窗口内不开始读取和预填', t => {
   const h = setup(t), id=h.ready('2027-03-14 17:01'); h.run('publish',id,'--live');
   h.comments(); h.env.FAKE_READ_MINUTES = '1';
-  h.invoke(['comments','run','--platform','douyin','--dry-run'],true,true);
-  assert.equal(h.calls('comments').length,1); assert.equal(h.calls('reply').length,0);
+  assert.match(h.invoke(['comments','run','--platform','douyin','--dry-run'],false,true), /本轮评论跳过/);
+  assert.equal(h.calls('comments').length,0); assert.equal(h.calls('reply').length,0);
   assert.equal(h.ledger().length,0);
 });
 
@@ -1314,7 +1324,7 @@ for (const flag of ['draftLeft','draftBlocked','needs_user']) test(`ap13-schedul
 test('ap13-schedule-2: 到点评论让路并告知，不写 dry-run 或 live 时间戳，下一轮立即恢复', t => {
   const h = setup(t), id = h.ready('2027-03-14 17:05'); h.run('publish',id,'--live');
   h.minutes(5); h.set('readback',{ok:false,error:'慢'}); h.fail('tick','--live');
-  assert.match(h.run('comments','run','--dry-run','--platform','douyin'), /本机定时 17:05 .*本轮评论跳过/);
+  assert.match(h.fail('comments','run','--dry-run','--platform','douyin'), /本机定时 17:05 .*本轮评论跳过/);
   assert.deepEqual(json(h.file('data/runtime.json')).lastComments,{});
   assert.equal(h.calls('comments').length,0);
   h.set('readback',empty); h.minutes(15); h.run('tick','--live'); assert.equal(h.calls('comments').length,1);

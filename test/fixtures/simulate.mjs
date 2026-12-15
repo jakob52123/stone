@@ -39,6 +39,7 @@ try {
       const transport = {
         requireLive(requested) { assert.equal(requested, true); },
         runAdapter(platform, action, params, options) {
+          if (process.env.FAKE_PAUSE_DURING === action) fs.writeFileSync(process.env.AUTOPUB_HOME+'/data/paused-all','');
           if (process.env.FAKE_EXIT_BEFORE_READ && action === 'readback') process.exit(1);
           if (params.mode === 'live') assert.equal(options.live, true);
           if (clock && action === 'comments') clock += Number(process.env.FAKE_READ_MINUTES || 0) * 60000;
