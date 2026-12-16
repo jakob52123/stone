@@ -55,10 +55,10 @@ if (prompt.includes('额度') || prompt.includes('401')) {
       assets: assets.filter(a => a.title.includes('山间清晨.png')).slice(0, 1) }] }));
   } else if (prompt.startsWith('为 ') && prompt.includes('交付复盘。')) {
     message('样本不足，暂时无法比较。');
-  } else if (/^你是(选题|复盘|运营巡检) Bot。/.test(prompt)) {
+  } else if (/^你是(选题|复盘|运营) Bot。/.test(prompt)) {
     const question = prompt.split('用户：').at(-1);
     if (question.includes('改成每天')) message('PLAN {"frequency":"daily","time":"08:00"}');
-    else if (prompt.startsWith('你是运营巡检')) {
+    else if (prompt.startsWith('你是运营 Bot。')) {
       message('**抖音**《雨停后的石桥》已发布，《池塘边的芦苇》还在审核。');
       await wait(500); message('\n\n快手需要重新登录。');
     } else {

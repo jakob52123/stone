@@ -15,7 +15,7 @@ function answer(prompt) {
   if (prompt.startsWith('为 ') && prompt.includes('交付复盘')) return ['样本不足，暂不下结论。'];
   const text = prompt.split('用户：').at(-1);
   if (/改成每天\s*8/.test(text)) return ['PLAN {"frequency":"daily","time":"08:00"}'];
-  if (prompt.startsWith('你是运营巡检')) return ['**快手** 需要重新登录。', '\n\n抖音有一条评论待处理，', '《池塘边的芦苇》还在审核。'];
+  if (prompt.startsWith('你是运营 Bot。')) return ['**快手** 需要重新登录。', '\n\n抖音有一条评论待处理，', '《池塘边的芦苇》还在审核。'];
   if (prompt.includes('交付资料')) return ['**石桥倒影** 可以这样拍：', '\n\n1. 贴近水面，先拍桥拱。', '\n2. 等水面平静，让倒影补全圆形。', '\n3. 用一滴雨打破画面。'];
   if (prompt.startsWith('你是复盘')) return ['先看 **24 小时** 留存，', '再比较 72 小时的完播率。'];
   return ['可以拍 **雨后的石桥**。', '\n\n先把镜头对准水里的倒影，', '等一阵风吹过，再抬到桥上。', '\n\n把脚步声留给最后两秒。'];

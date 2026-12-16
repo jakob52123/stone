@@ -30,7 +30,7 @@ function fixture(t) {
   return { source, home, assets, run, read };
 }
 
-test('按形状导出三个墨镜头像，另拆运营巡检的身体和墨镜', t => {
+test('按形状导出三个墨镜头像，另拆运营 Bot 的身体和墨镜', t => {
   const { run, read } = fixture(t);
   assert.deepEqual(run(), Object.keys(expected).map(name => `已写入：${name}`).sort());
   assert.deepEqual(read(), expected);

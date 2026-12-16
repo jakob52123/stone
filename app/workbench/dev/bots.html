@@ -37,7 +37,7 @@
         if (projectId !== null) throw Error('追问不应携带项目');
         dialog.querySelector('textarea').value = prefill; dialog.showModal();
       },
-      openPatrol: () => say('离线预览：工作台将打开已有的运营巡检 Bot。'),
+      openPatrol: () => say('运营 Bot'),
     });
     window.addEventListener('pagehide', cleanup, { once: true });
   </script>

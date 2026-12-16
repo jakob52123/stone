@@ -23,6 +23,7 @@ try {
     return response.json();
   }
   await call('/api/workbench/state');
+  await call('/api/wb/accounts/view');
   const project = await call('/api/workbench/projects', { path });
   const session = await call('/api/workbench/sessions', { project: project.id });
   const query = '?projectId=' + project.id;

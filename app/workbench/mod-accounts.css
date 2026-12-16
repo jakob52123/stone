@@ -1,0 +1,15 @@
+/* Share the memory file list's title, spacing, rows and narrow layout. */
+.accounts .accountPlatform { display:flex; flex-direction:column; justify-content:center; gap:4px; }
+.accounts .accountWork[role=link] { cursor:pointer; }
+.accounts .accountPlatform:focus, .accounts .accountWork:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; border-radius:8px; }
+.accounts .platformName { flex:none; width:5em; }
+.accounts .accountStatus { flex:none; color:var(--warn); }
+.accounts [role=alert] { color:var(--red); }
+.accounts .accountWork img { flex:none; width:54px; height:36px; object-fit:cover; border-radius:6px; }
+.accounts [data-result] { width:3em; text-align:right; flex:none; }
+.accounts [data-result="失败"] { color:var(--red); }
+.accounts [data-result="要处理"] { color:var(--warn); }
+@container memo (max-width:540px) {
+  .accounts .platformName { width:auto; }
+  .accounts .accountWork img { width:36px; }
+}

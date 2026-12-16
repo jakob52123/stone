@@ -10,7 +10,7 @@ import { pausedAll } from './app-controls.mjs';
 
 const exec = promisify(execFile);
 export const labels = { alma: 'com.autopub.feishu-bridge', tick: 'com.autopub.tick' };
-const names = {
+export const names = {
   douyin: '抖音',
   kuaishou: '快手',
   tencent: '视频号',
@@ -110,18 +110,8 @@ export async function services(home, demo) {
     tick: { state: tick, lastRunAt: log?.size ? log.mtime.toISOString() : null, lastOk: null },
   };
 }
-export async function model(home, svc, demo = false) {
-  const data = path.join(home, 'data'), config = readConfig(home);
-  const [metaText, files, entries] = await Promise.all([
-    read(path.join(data, 'runtime.json'), '{}'),
-    optional(readdir(path.join(data, 'jobs')), []),
-    optional(readdir(data), []),
-  ]);
-  const meta = JSON.parse(metaText),
-    accounts = [],
-    attention = [],
-    upcoming = [],
-    recent = [];
+export function platformAccounts(config, meta) {
+  const accounts = [];
   for (const [platform, cfg] of Object.entries(config.platforms)) {
     if (!cfg.enabled) continue;
     const login = meta.logins?.[platform], hold = meta.paused?.[platform];
@@ -136,12 +126,28 @@ export async function model(home, svc, demo = false) {
       available: !hold && login?.ok !== false,
     };
     accounts.push(account);
+  }
+  return accounts;
+}
+
+// Share the read-only scan, not the panel's actions or service probes.
+export async function publicationView(home) {
+  const data = path.join(home, 'data'), config = readConfig(home);
+  const [metaText, files, entries] = await Promise.all([
+    read(path.join(data, 'runtime.json'), '{}'),
+    optional(readdir(path.join(data, 'jobs')), []),
+    optional(readdir(data), []),
+  ]);
+  const meta = JSON.parse(metaText), accounts = platformAccounts(config, meta);
+  const attention = [], upcoming = [], recent = [], issues = [];
+  for (const account of accounts) {
+    const { platform } = account;
     if (!account.available) {
       attention.push({
         platform,
         title: `${account.name} · ${account.status}`,
         detail: account.reason,
-        action: login?.ok === false ? 'external' : 'login',
+        action: account.status === '登录失效' ? 'external' : 'login',
         url: account.url,
       });
     }
@@ -185,6 +191,8 @@ export async function model(home, svc, demo = false) {
         ['failed', 'needs_attention', 'unknown', 'needs_user'].includes(t.state) || t.holdReason ||
         t.state === 'planned' && t.lastError
       ) {
+        // Preserve the unprefixed title and attempt time before formatting panel alerts.
+        issues.push({ ...item, at: sent });
         attention.push({
           ...item,
           title: `${item.name} · ${t.title}`,
@@ -215,6 +223,10 @@ export async function model(home, svc, demo = false) {
   }
   upcoming.sort((a, b) => (a.at || '').localeCompare(b.at || ''));
   recent.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return { config, meta, accounts, attention, upcoming, recent, issues };
+}
+export async function model(home, svc, demo = false) {
+  const { config, meta, accounts, attention, upcoming, recent } = await publicationView(home);
   const next = upcoming.find((x) => x.at), beat = meta.lastTick;
   const summary = {
     ...svc,

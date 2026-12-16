@@ -28,6 +28,7 @@ export function mount(host, ctx) {
       [['system', '跟随系统'], ['light', '浅'], ['dark', '深']].map(([key, name]) =>
         `<button data-theme-choice="${key}">${name}</button>`).join('')
     }</div></section>` : ''}
+    <button class="settingsRow row" data-do="memory" data-testid="settings-memory">记忆<span class="end">${ic('right', 14)}</span></button>
     <div class="agents"></div>
     ${native ? '<label class="settingsRow row">开机启动<input class="end" role="switch" type="checkbox" disabled></label>' : ''}
     <section class="pauseSetting"></section>

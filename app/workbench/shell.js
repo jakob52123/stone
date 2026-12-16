@@ -7,6 +7,7 @@ import { mount as settings, help } from './settings.js';
 import { bot } from './bot.js';
 import { mount as assets } from './mod-assets.js';
 import { mount as memory } from './mod-memory.js';
+import { mount as accounts, needsLogin } from './mod-accounts.js';
 import { mount as acp } from './mod-acp.js';
 import { mount as planned, mountList, plainPreview } from './mod-bots.js';
 import { mount as reports } from './mod-retro.js';
@@ -206,7 +207,13 @@ $('#groups').ondragstart = e => {
 };
 const toast = message => say(/[。；]|[\u4e00-\u9fff]{8}|Error|ENOENT|fetch/i.test(message) ? shortError(message) : message);
 const reportError = e => say(shortError(e.message), 'error');
+function accountIndicator(platforms) {
+  const nav = $('[data-testid="nav-accounts"]'), dot = $('.accountDot', nav);
+  if (!platforms.some(needsLogin)) dot?.remove();
+  else if (!dot) nav.insertAdjacentHTML('beforeend', '<span class="accountDot end" data-testid="nav-accounts-dot" aria-label="需要登录"></span>');
+}
 const moduleCtx = { api: moduleApi, toast, shortError, openSession, capture, privateMedia: true, pick: pathInput,
+  accountIndicator, relative, openReport: id => openSection('reports', true, id),
   botChoices: () => store.choices, botAgents: () => store.agents,
   projects: () => store.projects, attach: (id, items) => panes.attach(id, items),
   openExternal: raw => { if (!store.demo) openExternal(raw); },
@@ -214,11 +221,11 @@ const moduleCtx = { api: moduleApi, toast, shortError, openSession, capture, pri
 const ctx = { store, layout, session, project, saveLayout, sidebar, onFocus, post, say, moduleCtx, openProjectView, openSection };
 const panes = chat(ctx), bots = bot(ctx);
 const botList = $('#plannedBots');
-const plannedBot = (host, ctx) => planned(host, { ...ctx, botList, botId: section,
-  openReport: url => openSection('reports', true, url) });
-const sections = { assets, memory, topic: plannedBot, retro: plannedBot, reports, settings };
-const commands = { bot: '运营巡检 Bot', topic: '选题 Bot', retro: '复盘 Bot', reports: '复盘报告', works: '最近作品',
-  acp: 'Agent 设置 · ACP', inbox: '项目收件箱', ...projectViews, assets: '素材', memory: '记忆', settings: '设置' };
+const plannedBot = (host, ctx) => planned(host, { ...ctx, botList, botId: section });
+const topics = async (el, ctx) => (await import('./mod-topics.js')).mount(el, ctx);
+const sections = { topics, assets, accounts, memory, topic: plannedBot, retro: plannedBot, reports, settings };
+const commands = { bot: '运营 Bot', topic: '选题 Bot', retro: '复盘 Bot', reports: '复盘报告', works: '最近作品',
+  acp: 'Agent 设置 · ACP', inbox: '项目收件箱', ...projectViews, topics: '选题', assets: '素材', accounts: '账号', memory: '记忆', settings: '设置' };
 mountList(botList, { ...moduleCtx, patrolSummary: bots.summary }, id => dispatch(id))
   .then(dispose => window.addEventListener('pagehide', dispose, { once: true }))
   .catch(() => say('计划加载失败', 'error'));
@@ -318,7 +325,8 @@ async function openSection(name, record = true, target) {
   };
   if (record) historyPush(name);
   try {
-    cleanup = await sections[name](host, { ...moduleCtx, workUrl: target });
+    const destination = name === 'accounts' ? { platform: target } : { workUrl: target };
+    cleanup = await sections[name](host, { ...moduleCtx, ...destination });
     if (!host.isConnected) { cleanup?.(); return; }
     if (name === 'assets' && target) host.querySelector(`[data-id="${CSS.escape(target)}"]`)?.click();
   } catch (error) {
@@ -371,6 +379,34 @@ function chooseProject() {
   ).join(''));
   $('button', d)?.focus();
 }
+async function search() {
+  const entries = { ...commands }, notes = new Map();
+  try {
+    const { groups } = await moduleApi('GET', '/api/wb/memory/list');
+    for (const group of groups) for (const item of group.items) {
+      const key = `memory:${item.project}:${item.id}`;
+      entries[key] = `${item.title} · ${item.path}`;
+      notes.set(key, item);
+    }
+  } catch { /* Keep other commands available even if a memory source fails. */ }
+  palette({ commands: entries, store, api: moduleApi, projectName: project(session(current())?.project)?.name,
+    choose: (key, id) => notes.has(key) ? openNote(notes.get(key)).catch(reportError) : dispatch(key, id) });
+}
+async function openNote(note) {
+  await openSection('memory');
+  const list = $('#module .memoList');
+  if (!list) return;
+  // The memory module loads asynchronously and owns all editor permissions.
+  const observer = new MutationObserver(selectNote);
+  function selectNote() {
+    if ($('.wbSkeleton', list)) return;
+    observer.disconnect();
+    const matches = $$('.memoRow', list).filter(row => $('small', row).title === note.path && $('.grow', row).title === note.title);
+    if (matches.length === 1) $('[data-testid=memory-open]', matches[0]).click();
+  }
+  observer.observe(list, { childList: true });
+  selectNote();
+}
 async function action(name, id, el) {
   if (el?.dataset.botAction) return bots.action(el);
   if (el?.closest('#dialog')) $('#dialog').close();
@@ -403,7 +439,7 @@ async function action(name, id, el) {
     case 'choose-project': return chooseProject();
     case 'fold': return foldProject(id);
     case 'more': more.add(id); return sidebar();
-    case 'search': return palette({ commands, store, api: moduleApi, projectName: project(session(current())?.project)?.name, choose: dispatch });
+    case 'search': return search();
     case 'back': return navigate(-1);
     case 'forward': return navigate(1);
     case 'help': return help({ native: !!bridge, send, openExternal });
@@ -450,7 +486,10 @@ document.addEventListener('visibilitychange', seen);
 window.addEventListener('resize', () => { fit(); seen(); });
 $('#chrome').insertAdjacentHTML('beforeend', btn('side', '切换侧栏 ⌘B', 'side') + btn('left', '后退 ⌘⌥←', 'back') + btn('right', '前进 ⌘⌥→', 'forward'));
 arrows();
-$('#nav').innerHTML = `<button class="nav" id="search" data-do="search" title="搜索 ⌘K">${ic('search')}搜索<small class="end">⌘K</small></button><button class="nav" data-do="assets" data-testid="nav-assets">${ic('image')}素材</button><button class="nav" data-do="memory" data-testid="nav-memory">${ic('book')}记忆</button>`;
+$('#nav').innerHTML = `<button class="nav" id="search" data-do="search" title="搜索 ⌘K">${ic('search')}搜索<small class="end">⌘K</small></button>
+  <button class="nav" data-do="topics" data-testid="nav-topics">${ic('list')}选题</button>
+  <button class="nav" data-do="assets" data-testid="nav-assets">${ic('image')}素材</button>
+  <button class="nav" data-do="accounts" data-testid="nav-accounts">${ic('user')}账号</button>`;
 $('.sideFoot').innerHTML = btn('settings', '设置 ⌘,', 'settings', '', 14) + btn('help', '帮助', 'help', '', 14);
 $('#toggle').innerHTML = ic('panel');
 $('#projectHead').insertAdjacentHTML('beforeend', '<span class="end"></span>' + btn('plus', '添加项目', 'add'));

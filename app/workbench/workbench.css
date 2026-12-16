@@ -212,7 +212,8 @@ select option { background:var(--card); }
 @media(prefers-color-scheme:dark){ [data-part=monogram] { color:var(--tone-dark); } }
 .option [data-part=monogram] { width:16px; height:16px; border-radius:4px; font-size:10px; line-height:16px; }
 .projectName { flex:1; font-weight:600; color:var(--fg); }
-.projectLine [data-part=fold-dot] { flex:none; width:6px; height:6px; border-radius:50%; background:#ff9412; }
+.projectLine [data-part=fold-dot],.nav .accountDot { flex:none; width:6px; height:6px; border-radius:50%; background:#ff9412; }
+.nav .accountDot { background:var(--red); }
 .projectLine [data-state=working] { background:var(--info-dot); }
 .projectLine [data-state=unread] { background:var(--success-dot); }
 .projectLine [data-part=chevron] { flex:none; color:var(--side-muted); opacity:0; transition:transform .15s; }
@@ -353,7 +354,7 @@ select option { background:var(--card); }
 @keyframes wbLoading { to { opacity:.5; }}
 .patrol .wbBlank { min-height:45vh; }
 .patrol .patrolChecks { color:var(--muted); width:min(320px,100%); margin:12px 0; }
-.patrolChecks>.row { padding:4px 12px; }
+.patrolChecks>.row { width:100%; padding:4px 12px; }
 .patrol .delivery { overflow-wrap:anywhere; }
 .wbHelp { position:fixed; inset:auto auto 66px 8px; width:168px; margin:0; border-radius:10px; padding:4px; color:var(--fg); background:var(--card); border:1px solid var(--line); box-shadow:var(--shadow); }
 .wbHelp::backdrop { background:transparent; }
@@ -365,7 +366,8 @@ select option { background:var(--card); }
 .settingsLayout .wb-acp section { border:1px solid var(--line); border-radius:12px; padding:12px 16px; background:var(--card); }
 .settingsLayout .capability { margin-left:24px; color:var(--muted); }
 .settingsRow { min-height:52px; border-top:1px solid var(--line); }
-.settingsLayout>section:first-child { border-top:0; }
+.settingsLayout>.settingsRow:first-child { border-top:0; }
+button.settingsRow { width:100%; padding:0; border-radius:0; font-weight:400; }
 .settingsRow .appearance { background:var(--f6); border-radius:10px; padding:3px; gap:2px; }
 .settingsRow [aria-pressed=true] { background:var(--card); box-shadow:var(--lift); }
 .settingsRow input { appearance:none; flex:none; width:34px; height:20px; border-radius:10px; background:var(--input); padding:2px; cursor:pointer; }

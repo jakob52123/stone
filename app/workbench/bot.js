@@ -3,7 +3,7 @@ import { shortError } from './auth.js';
 import { mountConversation, rowText } from './mod-bots.js';
 import { attentionTitle, leavePublish, mountPublish, stateLabel, time } from '/app.js';
 
-const title = '运营巡检 Bot';
+const title = '运营 Bot';
 export function bot(ctx) {
   let chat, summary, view,
     comments,
@@ -30,13 +30,13 @@ export function bot(ctx) {
       ? '<img class="botImage" data-resource="/wb/bot-yunying-body.svg" alt=""><img class="botImage shades" data-resource="/wb/bot-yunying-shades.svg" alt="">'
       : ctx.store.avatar
       ? '<img class="botImage" alt="" data-resource="/wb/bot-yunying.svg">'
-      : '<span class="botLetter">巡</span>';
+      : '<span class="botLetter">运</span>';
   function row() {
     const n = count(),
       latest = latestRun(),
       unread = !n && latest > ctx.layout().ui.botSeenAt;
     const badge = n ? `待处理 ${n}` : '';
-    const preview = err ? '巡检读取失败' : (view?.attention[0] ? attentionTitle(view.attention[0]) :
+    const preview = err ? '读取失败' : (view?.attention[0] ? attentionTitle(view.attention[0]) :
       comments?.pending[0]?.postTitle || ready()[0]?.title || view?.recent[0]?.title);
     $('#patrolBot').innerHTML = `<button ${test('bot-row')} class="botRow ${
       ctx.layout().bot ? 'active' : ''
@@ -71,9 +71,9 @@ export function bot(ctx) {
       <button class="pillButton" data-bot-action="new">新建发布</button>
       <button data-do="settings" title="设置 ⌘,">设置${ic('right', 14)}</button></header></article>
       ${at > unreadSince ? '<div class="unread row" data-testid="unread-divider">新</div>' : ''}
-      ${at ? `<div class="marker row" data-testid="bot-run">${result}运营巡检 · <time data-testid="routine-last">${time(tick.lastRunAt)}</time></div>` : ''}
+      ${at ? `<div class="marker row" data-testid="bot-run">${result}${title} · <time data-testid="routine-last">${time(tick.lastRunAt)}</time></div>` : ''}
       ${view.accounts.length ? `<details class="activity patrolChecks"><summary>账号 ${view.accounts.length}${ic('right', 14)}</summary>
-        ${view.accounts.map(a => `<div class="row">${esc(a.name)}<span class="end">${esc(stateLabel(a.status))}</span></div>`).join('')}</details>` : ''}`;
+        ${view.accounts.map(a => `<button class="row" data-bot-action="accounts" data-platform="${esc(a.platform)}">${esc(a.name)}<span class="end">${a.status === '正常' ? '' : esc(stateLabel(a.status))}</span>${ic('right', 14)}</button>`).join('')}</details>` : ''}`;
   }
   const key = (c) => JSON.stringify([c.platform, c.postId, c.commentId]);
   function render() {
@@ -90,7 +90,7 @@ export function bot(ctx) {
             a.jobId ? shortError(a.detail, '待核对') : '',
             '',
             account
-              ? button('登录', 'external', i) + button('重新检查', 'login', i, true)
+              ? button('查看账号', 'accounts', i, true)
               : button(a.jobId ? '核对' : '重新检查', 'attention', i, true),
           ),
         );
@@ -140,7 +140,7 @@ export function bot(ctx) {
     }
     $('.botLane', other).innerHTML = patrol() + (err ? '<div class="patrolError"></div>' : cards.join('') ||
       (view ? blank({ icon: 'shieldCheck', title: '暂无待办' }) : skeleton()));
-    if (err) readError($('.patrolError', other), '巡检读取失败', err, () => refresh(true));
+    if (err) readError($('.patrolError', other), '读取失败', err, () => refresh(true));
     if (checksOpen && $('.patrolChecks', other)) $('.patrolChecks', other).open = true;
     $('.botFeed', other).scrollTop = old;
     if (!err) markSeen();
@@ -151,7 +151,11 @@ export function bot(ctx) {
   async function refresh(force = false) {
     const rev = ++seq;
     try {
-      const [v, c] = await Promise.all([api('view'), api('comments')]);
+      const [v, c] = await Promise.all([api('view').then(value => {
+        // Account alerts must survive an unreadable comment ledger.
+        if (rev === seq) ctx.moduleCtx.accountIndicator(value.accounts);
+        return value;
+      }), api('comments')]);
       if (rev !== seq) return;
       const sig = JSON.stringify([
         v.attention,
@@ -226,7 +230,8 @@ export function bot(ctx) {
     if (act === 'review') return openForm(ready()[i].jobId);
     if (act === 'recent') return external(view.recent[i].url);
     const a = view.attention[i];
-    if (act === 'external' || act === 'attention' && a.action === 'work') return external(a.url);
+    if (act === 'accounts') return ctx.openSection('accounts', true, el.dataset.platform || a.platform);
+    if (act === 'attention' && a.action === 'work') return external(a.url);
     if (act === 'attention' && a.action === 'refresh') return refresh(true);
     const c = comments.pending[i];
     let data;
@@ -238,7 +243,7 @@ export function bot(ctx) {
         if (!confirm('发送回复？')) return;
         data.confirmed = true;
       }
-    } else data = act === 'login' ? { action: 'login', platform: a.platform } : a;
+    } else data = a;
     processing = true;
     el.disabled = true;
     try {

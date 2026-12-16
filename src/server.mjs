@@ -26,6 +26,7 @@ import { routes as copy } from './wb-copy.mjs';
 import { helloProof, resourceSigner } from './app-signatures.mjs';
 import { routes as assets } from './wb-assets.mjs';
 import { routes as memory } from './wb-memory.mjs';
+import { routes as accounts } from './wb-accounts.mjs';
 import { routes as skills } from './wb-skills.mjs';
 import { routes as acp, probeAgents } from './wb-acp.mjs';
 import { registry } from './wb-acp-agents.mjs';
@@ -35,6 +36,7 @@ const workbenchFiles = new Map([
   ...['workbench.css', 'ui.js', 'chat.js', 'bot.js', 'shell.js', 'auth.js',
     'md.js', 'transcript.js', 'transcript.css', 'composer.js', 'composer-menus.js', 'composer.css',
     'layout-model.js', 'panes.css', 'palette.js', 'settings.js',
+    'mod-accounts.js', 'mod-accounts.css',
     'mod-topics.js', 'mod-topics.css',
     ...['assets', 'skills', 'memory', 'acp', 'bots', 'retro', 'works', 'usage', 'capture', 'boards', 'review', 'copy'].flatMap(m => [`mod-${m}.js`, `mod-${m}.css`])].map(
     (f) => ['/wb/' + f, [f, f.endsWith('.css') ? 'text/css' : 'text/javascript']],
@@ -141,6 +143,7 @@ export async function startServer({ home, port = 47321, now = Date.now }) {
       : options => probeAgents({ ...options, entries: registry.filter(a => a.id === 'gemini') }) }),
   ];
   const tasks = taskRunner(home, env, refresh), picked = new Map(), grants = new Map();
+  modules.push(...accounts({ home, tasks }));
   const selected = (kind, id) => {
     const a = picked.get(kind);
     if (!a || a.id !== id) fail('请重新选择文件');
