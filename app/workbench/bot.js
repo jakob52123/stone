@@ -68,6 +68,7 @@ export function bot(ctx) {
     const result = tick.lastOk == null ? '' : tick.lastOk ? `<span class="ok">${ic('check', 14)}</span>完成 · ` : `${ic('triangleAlert', 14)}失败 · `;
     return `<article class="routine" data-testid="routine-card"><header class="row">
       <span class="routineIcon">${ic('calendar')}</span><div class="grow"><small>${state}${view.summary.pausedAll ? ' · 发布暂停' : ''}</small><h3>巡检计划</h3></div>
+      <button class="pillButton" data-bot-action="new">新建发布</button>
       <button data-do="settings" title="设置 ⌘,">设置${ic('right', 14)}</button></header></article>
       ${at > unreadSince ? '<div class="unread row" data-testid="unread-divider">新</div>' : ''}
       ${at ? `<div class="marker row" data-testid="bot-run">${result}运营巡检 · <time data-testid="routine-last">${time(tick.lastRunAt)}</time></div>` : ''}
@@ -133,12 +134,10 @@ export function bot(ctx) {
     }
     if (!chat) {
       other.innerHTML = `<section class="botView patrol" ${test('bot-view')}><div class="col grow">
-        <header class="botHead row"><button data-bot-action="checks"><span class="avatar smallAvatar">${avatar()}</span>${title}</button>
-        <button class="pillButton end" data-bot-action="new">新建发布</button></header>
+        <header class="botHead row"><button data-do="settings"><span class="avatar smallAvatar">${avatar()}</span>${title}</button></header>
         <div class="botFeed scroll grow"><div class="botLane"></div></div></div></section>`;
-      chat = mountConversation($('.patrol', other), ctx.moduleCtx, 'patrol');
+      chat = mountConversation($('.patrol', other), ctx.moduleCtx, 'patrol', { name: title });
     }
-    $('[data-bot-action="checks"]', other).disabled = !view?.accounts.length;
     $('.botLane', other).innerHTML = patrol() + (err ? '<div class="patrolError"></div>' : cards.join('') ||
       (view ? blank({ icon: 'shieldCheck', title: '暂无待办' }) : skeleton()));
     if (err) readError($('.patrolError', other), '巡检读取失败', err, () => refresh(true));
@@ -224,12 +223,6 @@ export function bot(ctx) {
     if (processing) return;
     const act = el.dataset.botAction, i = +el.dataset.index;
     if (act === 'new') return openForm();
-    if (act === 'checks') {
-      const checks = $('#other .patrolChecks');
-      checks.open = !checks.open;
-      checks.scrollIntoView({ block: 'nearest' });
-      return;
-    }
     if (act === 'review') return openForm(ready()[i].jobId);
     if (act === 'recent') return external(view.recent[i].url);
     const a = view.attention[i];

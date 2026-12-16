@@ -1,6 +1,6 @@
-import { agent, esc, ic, safeURL } from './ui.js';
+import { esc, ic, safeURL } from './ui.js';
 import { createTranscript, turnHTML } from './transcript.js';
-import { createDraft, recall } from './composer.js';
+import { createComposer } from './composer.js';
 
 const base = '/api/wb/bots/';
 const day = n => '周' + '一二三四五六日'[n - 1];
@@ -177,20 +177,34 @@ function proposal(m, cardState) {
 export function mountConversation(view, ctx, id, options = {}) {
   const life = new AbortController(), { signal } = life;
   const find = selector => view.querySelector(selector);
-  const feed = find('.botFeed'), intro = find('.botLane'), head = find('.botHead');
+  const feed = find('.botFeed'), intro = find('.botLane'), sid = `bot-${id}`;
   const post = (kind, fields = {}) => ctx.api('POST', base + kind, { ...fields, botId: id });
-  const session = { id, botId: id, messages: [], queue: [] }, draftId = `bot-${id}`;
-  let draft, reference, seen, revision = 0, cardVersion = 0, agents = [], retry, first = true, states = new Map();
-  head.insertAdjacentHTML('beforeend', `<div class="botModel end row"><span></span><select aria-label="Agent" disabled></select>
-    <select aria-label="模型" hidden></select><select aria-label="推理档" hidden></select></div>`);
+  const session = { id: sid, botId: id, botName: options.name, messages: [], queue: [] };
+  let reference, seen, revision = 0, cardVersion = 0, retry, first = true, states = new Map();
+  feed.parentElement.dataset.pane = sid;
+  feed.parentElement.classList.add('chat');
   feed.classList.add('timeline');
-  feed.insertAdjacentHTML('afterend', `<div class="botInputWrap"><div class="botControls col">
-    <div class="botFailure row" hidden></div><div class="botQueue col"></div><div class="botReference" hidden></div>
-    <div class="botInput row"><textarea data-testid="bot-input" aria-label="消息" rows="1" maxlength="4000" disabled></textarea>
-    <span class="draftWarning" hidden>未保存</span><button class="pillButton" data-chat="stop" hidden>停止</button>
-    <button class="pillButton" data-chat="send" disabled>发送</button></div></div></div>`);
-  const input = find('.botInput textarea'), sendButton = find('[data-chat="send"]'), stop = find('[data-chat="stop"]');
-  const [select, model, effort] = head.querySelectorAll('.botModel select'), error = find('.botFailure');
+  feed.insertAdjacentHTML('afterend', '<div class="botFailure row" hidden></div><div class="botReference" hidden></div><div class="dock"></div>');
+  const dock = find('.dock'), error = find('.botFailure');
+  const store = { botId: id, drafts: {}, get choices() { return ctx.botChoices?.(); },
+    get agents() { return (ctx.botAgents?.() || []).filter(a => a !== 'gemini'); } };
+  const composer = createComposer({ signal, store, session: key => key === sid && session, say: ctx.toast,
+    async post(kind, body) {
+      if (kind === 'send') {
+        const quoted = reference;
+        await post('send', { ...body, ...quoted });
+        if (signal.aborted) return;
+        if (quoted && quoted === reference) quote(null, null, false);
+        feed.scrollTop = feed.scrollHeight;
+        return;
+      }
+      const result = await post(({ stop: 'cancel', 'queue-remove': 'dequeue' })[kind] || kind, body);
+      if (kind === 'agent' && !signal.aborted) {
+        // The POST can finish before the corresponding stream snapshot.
+        if (session.agent !== body.agent) await reload();
+      }
+      return result;
+    } });
   function run(fn) {
     error.hidden = true;
     Promise.resolve().then(fn).catch(e => {
@@ -199,7 +213,7 @@ export function mountConversation(view, ctx, id, options = {}) {
       error.innerHTML = `<strong>操作失败</strong><span class="cut">${esc(e.message.split(/\r?\n/, 1)[0])}</span><button data-chat="retry">重试</button>`;
     });
   }
-  const transcript = createTranscript({ viewId: id, session: () => session, store: { quotas: [] }, say: ctx.toast,
+  const transcript = createTranscript({ viewId: sid, session: () => session, store: { quotas: [] }, say: ctx.toast,
     renderCard(row, m, live) {
       if (!m.delivery && !m.proposal && !m.error) return false;
       const state = states.get(m.id);
@@ -210,7 +224,7 @@ export function mountConversation(view, ctx, id, options = {}) {
       }
       return true;
     } });
-  transcript.mount(feed, id);
+  transcript.mount(feed, sid);
   feed.prepend(intro);
   function markSeen() {
     if (!session.unread || seen === session.unread || document.hidden || !view.isConnected || !feed.clientHeight ||
@@ -218,37 +232,15 @@ export function mountConversation(view, ctx, id, options = {}) {
     seen = session.unread;
     post('seen', { messageId: seen }).then(refreshList, () => { seen = null; });
   }
-  function controls() {
-    sendButton.disabled = !input.value.trim() || !!draft?.sending;
-    sendButton.textContent = session.running ? '排队' : '发送';
-    stop.hidden = !session.running;
-    select.disabled = model.disabled = effort.disabled = session.running || !agents.length || !draft;
-  }
-  function picker() {
-    const value = session.agent || 'claude';
-    find('.botModel span').innerHTML = agent(['claude','codex','gemini','pi'].indexOf(value), 15);
-    select.innerHTML = agents.length ? agents.map(a => `<option value="${a.id}" ${value === a.id ? 'selected' : ''} ${a.available ? '' : 'disabled'}>${esc(a.name)}${a.available ? '' : ' · 未安装'}</option>`).join('') : `<option>${esc(value)}</option>`;
-    const choices = ctx.botChoices?.()[value];
-    model.hidden = effort.hidden = !choices;
-    if (choices) {
-      const levels = { off: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高' };
-      model.innerHTML = '<option value="">模型</option>' + choices.models.map(m => `<option value="${esc(m.id)}">${esc(m.label)}</option>`).join('');
-      effort.innerHTML = '<option value="">推理</option>' + choices.efforts.map(v => `<option value="${esc(v)}">${esc(levels[v] || v)}</option>`).join('');
-      model.value = session.options?.model || ''; effort.value = session.options?.effort || '';
-    }
-    controls();
-  }
   function update(next) {
     ++revision;
     Object.assign(session, next);
     states = cardStates(session.messages);
-    if (!draft) {
-      draft = createDraft(draftId, { drafts: { [draftId]: { text: next.draft } } }, post,
-        failed => { find('.draftWarning').hidden = !failed; });
-      input.value = draft.text; input.disabled = false;
-    }
-    picker();
-    find('.botQueue').innerHTML = next.queue.map(q => `<div class="row"><span class="grow cut">${esc(q.text)}</span><button data-chat="queue-now" data-qid="${esc(q.qid)}">立即发送</button><button data-chat="dequeue" data-qid="${esc(q.qid)}">移除</button></div>`).join('');
+    if (first) {
+      store.drafts[sid] = { text: next.draft, files: next.draftFiles };
+      composer.mount(dock, sid);
+      find('.prompt').maxLength = 4000;
+    } else composer.update(session);
     transcript.update(session);
     if (first && session.unread) {
       const i = session.messages.findIndex(m => m.id === session.unread);
@@ -269,71 +261,59 @@ export function mountConversation(view, ctx, id, options = {}) {
     if (!detail.botId) return run(reload);
     if (detail.botId !== id) return;
     if (detail.session) update(detail.session);
-    else transcript.delta(id, detail.event);
+    else transcript.delta(sid, detail.event);
   }, { signal });
-  function quote(d, item) {
+  function quote(d, item, focus = true) {
     reference = d && { period: d.period, itemId: item?.id };
     const box = find('.botReference'); box.hidden = !d;
     box.innerHTML = d ? `<button data-chat="clear" class="cut">${d.period} · ${esc(item?.title || '追问')} ${ic('x', 12)}</button>` : '';
-    input.focus();
+    if (focus) composer.focus(sid, { restore: true });
   }
-  async function send() {
-    if (!draft || draft.sending || !input.value.trim()) return;
-    const pending = draft.send(reference); controls();
-    try {
-      if (await pending) { input.value = ''; draft.recall = null; quote(null); }
-      feed.scrollTop = feed.scrollHeight;
-    } finally { controls(); }
+  async function composerClick(op, button) {
+    await composer.click(op, button);
+    if (op !== 'agents' || signal.aborted) return;
+    const menu = document.querySelector('[data-testid=agent-menu]');
+    menu?.querySelector('[data-agent=gemini]')?.remove();
+    for (const row of menu?.querySelectorAll('[data-agent]:disabled') || []) {
+      row.insertAdjacentHTML('beforeend', '<small class="agentReason">未安装</small>');
+    }
   }
-  const commands = { send, stop: () => post('cancel'), retry: () => retry(), clear: () => quote(null),
-    'queue-now': button => post('queue-now', { qid: button.dataset.qid }),
-    dequeue: button => post('dequeue', { qid: button.dataset.qid }) };
   view.addEventListener('click', e => {
     const button = e.target.closest('button');
     if (!button) return;
     const { chat, do: op, action: key } = button.dataset;
     const i = Number(button.closest('[data-msg]')?.dataset.msg), m = session.messages[i];
-    if (chat) run(() => commands[chat](button));
-    else if (op && feed.contains(button) && !intro.contains(button)) {
+    if (chat === 'retry') run(retry);
+    else if (chat === 'clear') quote(null);
+    else if (op && dock.contains(button)) {
+      e.stopPropagation();
+      run(() => composerClick(op, button));
+    } else if (op && feed.contains(button) && !intro.contains(button)) {
       e.stopPropagation();
       if (op === 'retry') {
         const user = session.messages[i - 1];
-        run(() => post('send', { text: user.text, period: user.period, itemId: user.itemId }));
+        run(() => post('send', { text: user.text, files: user.files, period: user.period, itemId: user.itemId }));
       } else if (op !== 'file') run(() => transcript.click(op, button));
     } else if (key === 'ask') quote(m.delivery, m.delivery.items.find(x => x.id === button.closest('[data-item]')?.dataset.item));
     else if (key === 'confirm' || key === 'decline') run(() => post('decision', { messageId: m.id, confirm: key === 'confirm' }));
     else if (options.click && button.matches('[data-action],[data-period],[data-project],[data-source]')) run(() => options.click(button, m?.delivery));
   }, { signal });
-  input.oninput = () => { draft.text = input.value; draft.recall = null; draft.changed(); controls(); };
-  input.onkeydown = e => {
-    if (e.isComposing || e.keyCode === 229) return;
-    if (e.key === 'Enter' && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
-      e.preventDefault(); if (!e.repeat) run(send);
-    } else if (['ArrowUp', 'ArrowDown'].includes(e.key) && recall(input, draft, session.messages, e.key)) {
-      e.preventDefault(); controls();
-    }
-  };
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.isComposing || e.repeat || e.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return;
-    const panel = find('.picker,.returnForm,.botSettings');
+    const panel = find('.projectPicker,.returnForm,.botSettings');
     if (panel) panel.remove();
-    else if (session.running) run(commands.stop);
+    else if (session.running) run(() => post('cancel'));
     else if (reference) quote(null);
   }, { signal });
-  select.onchange = () => run(async () => {
-    try { await post('agent', { agent: select.value }); }
-    catch (e) { picker(); throw e; }
-  });
-  model.onchange = effort.onchange = () => run(async () => {
-    try { await post('options', { model: model.value || null, effort: effort.value || null }); }
-    catch (e) { picker(); throw e; }
-  });
   feed.addEventListener('scroll', markSeen, { passive: true, signal });
   document.addEventListener('visibilitychange', markSeen, { signal });
-  window.addEventListener('pagehide', () => draft?.flush(), { signal });
-  run(async () => { agents = await ctx.api('GET', base + 'agents'); if (!signal.aborted) picker(); });
   run(reload);
-  return { session, run, dispose() { life.abort(); draft?.flush(); transcript.unmount(id); } };
+  return { session, run, dispose() {
+    life.abort();
+    composer.unmount(sid);
+    transcript.unmount(sid);
+    delete feed.parentElement.dataset.pane;
+  } };
 }
 
 export async function mount(el, ctx) {
@@ -376,11 +356,11 @@ export async function mount(el, ctx) {
   async function post(kind, fields) {
     await api('POST', kind, { botId: id, ...fields });
     if (disposed) return;
-    find('.picker,.returnForm,.botSettings')?.remove();
+    find('.projectPicker,.returnForm,.botSettings')?.remove();
     await load();
   }
   function insert(button, html) {
-    const previous = find('.picker, .returnForm');
+    const previous = find('.projectPicker, .returnForm');
     const same = previous?.parentNode === button.parentNode.parentNode && previous?.dataset.toggle === button.dataset.action;
     previous?.remove();
     if (same) return;
@@ -410,7 +390,7 @@ export async function mount(el, ctx) {
     }
     if (key === 'return') insert(button, `<form class="returnForm" data-toggle="return" data-form="reject">
       <textarea name="text" aria-label="退回原因" class="field" required maxlength="4000"></textarea><button>确认退回</button></form>`);
-    if (key === 'adopt') insert(button, `<div class="picker" data-toggle="adopt" data-testid="project-picker">${projects.map(p => `<button class="option" data-project="${esc(p.id)}" data-testid="project-option">${ic('folder',14)}${esc(p.name)}</button>`).join('') || '无可用项目'}</div>`);
+    if (key === 'adopt') insert(button, `<div class="projectPicker" data-toggle="adopt" data-testid="project-picker">${projects.map(p => `<button class="option" data-project="${esc(p.id)}" data-testid="project-option">${ic('folder',14)}${esc(p.name)}</button>`).join('') || '无可用项目'}</div>`);
   }
   host.onchange = e => {
     if (e.target.name === 'frequency') find('[name="weekday"]').hidden = e.target.value === 'daily';
@@ -422,7 +402,7 @@ export async function mount(el, ctx) {
     if (e.target.dataset.form === 'reject') fields.period = e.target.closest('[data-issue]').dataset.issue;
     chat.run(() => post(e.target.dataset.form, fields));
   };
-  chat = mountConversation(find('.botView'), ctx, id, { click, sync, delivery: (d, state) => result(bot, d, projects, avatar, thumbs, state) });
+  chat = mountConversation(find('.botView'), ctx, id, { name: bot.name, click, sync, delivery: (d, state) => result(bot, d, projects, avatar, thumbs, state) });
   return () => {
     disposed = true; chat.dispose(); host.remove();
     if (list?.dataset.active === id) { delete list.dataset.active; refreshList(); }

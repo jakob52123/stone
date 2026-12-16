@@ -690,13 +690,12 @@ select option { background:var(--card); }
 }}
 .library,.memo,.botView { background:var(--canvas); color:var(--obtext); font-size:14px; line-height:20px; flex:1; display:flex; min-height:0; --muted:var(--sub); }
 
-.botView { position:relative; container:bot/inline-size; }
+.botView { position:relative; container:bot pane/inline-size; }
 .botHead { height:38px; flex:none; padding:0 42px 0 8px; }
 .settingsBody>.avatar { margin:0 auto 12px; }
 .botHead button { font-weight:400; }
-.botHead .botModel { border-radius:999px; font-size:13px; font-weight:470; flex:none; }
 .botFeed { padding:8px 16px; scroll-padding:12px; overflow-anchor:none; }
-.botLane,.botInput { max-width:clamp(1440px,65vw,1920px); margin:auto; }
+.botLane { max-width:clamp(1440px,65vw,1920px); margin:auto; }
 .botLane { padding-bottom:12px; }
 .bubble {
   margin:8px 0;
@@ -714,12 +713,6 @@ select option { background:var(--card); }
 .botFeed .activity summary { gap:4px; }
 .unread { color:var(--link); font-size:12px; line-height:16px; margin:12px 0; }
 .unread:before,.unread:after { content:''; background:var(--link); height:1px; opacity:.65; flex:1; }
-.botInput { border-radius:24px; min-height:48px; padding:8px 10px; background:var(--sheet); border:1px solid var(--edge2); }
-.botInput:focus-within { border-color:var(--sub); }
-.botInput textarea { flex:1; line-height:20px; max-height:158px; field-sizing:content; }
-.botInput .icon { border-radius:50%; width:28px; height:28px; background:var(--f6); }
-.botInput button:last-child { background:var(--obtext); color:var(--canvas); }
-.botInputWrap { padding:8px 16px 12px; }
 /* OpenBot RoutineScheduleCard、ChatActionMarker、ConversationPrompts 的 ApprovalCard */
 .routine {
   border:1px solid var(--hair);
@@ -782,7 +775,7 @@ select option { background:var(--card); }
 .approvalButtons { justify-content:end; flex-wrap:wrap; }
 .approvalButtons button,.returnForm button,.pillButton { border-radius:999px; background:var(--f6); padding:0 12px; font-size:13px; }
 .approvalButtons .mainAction,.returnForm button,.pillButton { background:var(--obtext); color:var(--canvas); }
-.approvalButtons button:hover,.pillButton:hover,.botInput .icon:hover { opacity:.82; }
+.approvalButtons button:hover,.pillButton:hover { opacity:.82; }
 /* OpenBot AgentSettingsPanel、RoutineSchedulePicker、RoutineRunHistory、InstructionsChangeActions */
 .botSettings { width:360px; max-width:100%; background:var(--canvas); border-left:1px solid var(--hair); animation:slideIn .2s cubic-bezier(.2,.8,.2,1); }
 .botSettings .pageTitle { padding-right:38px; }

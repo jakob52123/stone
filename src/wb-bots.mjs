@@ -325,7 +325,7 @@ export function routes({ home }) {
     route('GET', 'list', () => list(home)), route('GET', 'avatars', () => avatars(home)),
     route('GET', 'agents', () => clock(home).chat.agents()),
     route('GET', 'thread', b => clock(home).chat.thread(b.botId).snapshot()),
-    ...['send', 'ask', 'draft', 'cancel', 'dequeue', 'queue-now', 'seen', 'agent', 'options', 'decision'].map(kind =>
+    ...['send', 'ask', 'draft', 'files', 'cancel', 'dequeue', 'queue-now', 'seen', 'agent', 'options', 'decision'].map(kind =>
       route('POST', kind, b => clock(home).chat.thread(b.botId).action(kind, b))),
     route('GET', 'inbox', ({ projectId }) => {
       if (!/^[\w-]+$/.test(projectId) || !projects(home).some(p => p.id === projectId)) fail('项目不存在', 404);

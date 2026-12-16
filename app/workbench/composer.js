@@ -6,6 +6,8 @@ import { mount as works } from './mod-works.js';
 import { attachMentionMenu, openPicker, pickerLabel } from './composer-menus.js';
 
 const usageReads = new WeakMap();
+// The shell owns native file callbacks and the asset panel, even in a Bot view.
+const botTargets = new Map();
 const isBusy = s => s.running || s.status === 'working';
 const projectViews = { boards: '分镜', review: '审片', copy: '五端文案' };
 
@@ -52,8 +54,8 @@ export function createDraft(id, store, post, warn) {
     normalWrite = !keepalive;
     const write = async () => {
       if (!keepalive) return post('draft', body);
-      const r = await request('/api/workbench/draft', { method: 'POST', keepalive: true,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await request(store.botId ? '/api/wb/bots/draft' : '/api/workbench/draft', { method: 'POST', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, botId: store.botId }) });
       if (!r.ok) throw Error('未保存');
     };
     const saved = write().then(() => {
@@ -180,11 +182,12 @@ export function createComposer(ctx) {
     }));
     return drafts.get(id);
   }
-  const focusedId = () => $('.pane[data-focused=true] .sessionView[data-pane]:not([hidden])')?.dataset.pane;
+  const focusedId = () => $('.botView [data-pane]')?.dataset.pane || $('.pane[data-focused=true] .sessionView[data-pane]:not([hidden])')?.dataset.pane;
   const flush = () => { for (const d of drafts.values()) d.flush(true); };
-  window.addEventListener('pagehide', flush);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-  window.addEventListener('online', () => { for (const d of drafts.values()) d.flush(); });
+  const opts = { signal: ctx.signal };
+  window.addEventListener('pagehide', flush, opts);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); }, opts);
+  window.addEventListener('online', () => { for (const d of drafts.values()) d.flush(); }, opts);
 
   function focus(id, { restore = false } = {}) {
     const input = mounted.get(id)?.input;
@@ -232,7 +235,7 @@ export function createComposer(ctx) {
     $('.picker', p).innerHTML = pickerLabel(s, store.choices?.[s.agent]);
     sendState(s.id);
     $('.wb-usage-slot', p)?.remove();
-    if (!busy && s.messages.length) {
+    if (!s.botId && !busy && s.messages.length) {
       const slot = document.createElement('span');
       slot.className = 'wb-usage-slot';
       $('.controls .send', p).before(slot);
@@ -248,7 +251,7 @@ export function createComposer(ctx) {
     controls(s, view.dock);
   }
   function attach(id, items, takeFocus = true) {
-    if (!session(id)) return;
+    if (!session(id)) return botTargets.get(id)?.(id, items, takeFocus);
     // Accept chat's existing project-view prefill as a batch, without adding a
     // second public entry point or persisting board/skill data in the draft API.
     const batch = Array.isArray(items) ? null : items;
@@ -333,11 +336,13 @@ export function createComposer(ctx) {
     const id = target?.closest('[data-pane]')?.dataset.pane || focusedId();
     if (id && paths.length) return run(id, () => attach(id, paths));
   }
-  window.__wbDropPaths = (paths, x, y) => {
-    for (const view of mounted.values()) $('.compose', view.dock).classList.remove('over');
-    return nativeFiles(paths, document.elementFromPoint(x, y));
-  };
-  window.__wbPastePaths = paths => nativeFiles(paths, document.activeElement);
+  if (!store.botId) {
+    window.__wbDropPaths = (paths, x, y) => {
+      for (const card of document.querySelectorAll('.compose.over')) card.classList.remove('over');
+      return nativeFiles(paths, document.elementFromPoint(x, y));
+    };
+    window.__wbPastePaths = paths => nativeFiles(paths, document.activeElement);
+  }
 
   function cancelHandoff(view) {
     view.handoff?.cleanup?.();
@@ -379,7 +384,10 @@ export function createComposer(ctx) {
     } finally {
       d.switching = false;
       sendState(id);
-      if (!view.handoff && document.activeElement === document.body && focusedId() === id) focus(id, { restore: true });
+      const picker = $('.picker', view.dock);
+      if (s.botId && selection.agent === s.agent && mounted.get(id) === view &&
+          (document.activeElement === picker || document.activeElement === document.body)) picker.click();
+      else if (!view.handoff && document.activeElement === document.body && focusedId() === id) focus(id, { restore: true });
     }
   }
   async function send(id) {
@@ -470,21 +478,22 @@ export function createComposer(ctx) {
     if (e.key !== 'Escape' || e.target !== document.body) return;
     const view = mounted.get(focusedId());
     if (view?.input.getClientRects().length && !view.handoff) keydown(view, e);
-  });
+  }, opts);
   function mount(dock, id) {
     if (mounted.get(id)?.dock === dock) return update(session(id));
     unmount(id);
-    const s = session(id), d = draft(id), info = project(s.project);
+    const s = session(id), d = draft(id), info = project?.(s.project);
     // NativeChatComposerDraftNotSavedIcon.tsx, with WP3's 12px TriangleAlert.
     dock.innerHTML = `<ul class="composerQueue" aria-live="polite" aria-label="排队"></ul><div class="composerError row" role="alert"></div>
       <div class="composerBox"><div class="compose" ${test('composer')}>
       <span class="draftWarning" title="未保存" role="img" aria-label="未保存" ${d.failed ? '' : 'hidden'}>${ic('triangleAlert', 12)}</span>
       <div class="files"></div><div class="editor"><textarea class="prompt" rows="2" ${test('composer-input')} aria-label="消息" placeholder="消息"></textarea></div>
       <div class="controls row">${btn('clip', '添加附件', 'attach')}<button class="picker" ${test('agent-picker')} data-do="agents" aria-haspopup="menu" aria-expanded="false"></button><button class="send" ${test('send')}></button></div></div></div>
-      <div class="workspace row"><span class="row cut">${ic('folder', 12)}${esc(info?.name || 'Bot')}</span></div>`;
+      <div class="workspace row"><span class="row cut">${ic('folder', 12)}${esc(info?.name || s.botName || 'Bot')}</span></div>`;
     const input = $('.prompt', dock), life = new AbortController(), { signal } = life;
     const view = { id, dock, input, life };
     mounted.set(id, view);
+    if (s.botId) botTargets.set(id, attach);
     input.value = d.text;
     view.skills = attachSkillMenu(input, { ctx: { api: moduleApi, toast: say }, pane: id, project: info?.path,
       initial: d.skills, onApply: selection => { d.skills = { selection, skills: view.skills.getSkills() }; } });
@@ -505,6 +514,7 @@ export function createComposer(ctx) {
     const view = mounted.get(id);
     if (!view) return;
     mounted.delete(id);
+    if (botTargets.get(id) === attach) botTargets.delete(id);
     view.life.abort();
     view.closePicker?.();
     view.skills.destroy();

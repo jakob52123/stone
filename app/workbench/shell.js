@@ -24,7 +24,7 @@ window.__wbNative = state => {
 if (bridge) {
   document.documentElement.classList.add('native');
   const controls = 'button,input,textarea,select,label,a,summary,dialog,[contenteditable],[draggable=true],' +
-    '[role=button],[role=tab],[role=separator],.botModel,.seam,#sideGrip,#assetGrip';
+    '[role=button],[role=tab],[role=separator],.seam,#sideGrip,#assetGrip';
   document.addEventListener('mousedown', e => {
     if (e.button !== 0 || e.ctrlKey || !e.target.closest('#shell') || e.target.closest(controls)) return;
     // Include gutters and the empty row above a page when the sidebar is folded.
@@ -207,7 +207,7 @@ $('#groups').ondragstart = e => {
 const toast = message => say(/[。；]|[\u4e00-\u9fff]{8}|Error|ENOENT|fetch/i.test(message) ? shortError(message) : message);
 const reportError = e => say(shortError(e.message), 'error');
 const moduleCtx = { api: moduleApi, toast, shortError, openSession, capture, privateMedia: true, pick: pathInput,
-  botChoices: () => store.choices,
+  botChoices: () => store.choices, botAgents: () => store.agents,
   projects: () => store.projects, attach: (id, items) => panes.attach(id, items),
   openExternal: raw => { if (!store.demo) openExternal(raw); },
   native: !!bridge, nativeState, send, refreshPatrol: () => bots.refresh(true) };

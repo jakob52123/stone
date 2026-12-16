@@ -252,6 +252,7 @@ export function createWorkbench(home, demo, bins = installed(demo)) {
     const bot = bots.get(id);
     if (bot) {
       bot.session.draft = text;
+      bot.session.draftFiles = files;
       persist(bot.session);
       return;
     }
@@ -503,7 +504,7 @@ export function createWorkbench(home, demo, bins = installed(demo)) {
       return { queued: true, qid: id };
     }
     if (!skillIds.length) return run(s, item, null, qid);
-    const pending = { qid }, cwd = project(s.project).path;
+    const pending = { qid }, cwd = bots.has(s.id) ? undefined : project(s.project).path;
     preparing.set(s.id, pending);
     return assemble(skillIds, cwd, demo ? path.join(home, 'demo-skills') : undefined, home)
       .then(kit => {
@@ -562,10 +563,13 @@ export function createWorkbench(home, demo, bins = installed(demo)) {
   }
   function sessionAction(s, action, b) {
     if (action === 'files') {
-      let entry = cache.get(s.project);
+      const bot = bots.get(s.id), key = bot ? s.id : s.project;
+      let entry = cache.get(key);
       if (!entry || entry.until <= Date.now()) {
-        entry = { files: scan(project(s.project).path), until: Date.now() + 10000 };
-        cache.set(s.project, entry);
+        const files = bot ? scan(bot.cwd).filter(f => !/^(?:thread\.json$|plan\.json$|deliveries\/)/.test(f))
+          : scan(project(s.project).path);
+        entry = { files, until: Date.now() + 10000 };
+        cache.set(key, entry);
       }
       return { files: search(entry.files, b.q) };
     }
@@ -640,6 +644,10 @@ export function createWorkbench(home, demo, bins = installed(demo)) {
     const cwd = path.join(dir, 'bots', s.botId);
     mkdirSync(cwd, { recursive: true, mode: 0o700 });
     bots.set(s.id, { ...binding, session: s, cwd });
+    if (s._queue) {
+      queued.set(s.id, s._queue);
+      delete s._queue;
+    }
     if (s._run) {
       records.set(s.id, s._run);
       delete s._run;
