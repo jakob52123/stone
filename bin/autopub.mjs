@@ -30,6 +30,8 @@ const help = `autopub · 时间均为北京时间 Asia/Shanghai
   autopub comments run [--platform p] (--dry-run | --live)
   autopub comments reply --platform p --post id --comment id --text-file file --live
   autopub comments skip --platform p --post id --comment id
+  autopub topic add "<链接或一句话>"
+  autopub topic list
   autopub app-server [--port 47321]
   autopub login --platform p
   autopub tick [--live]
@@ -158,6 +160,12 @@ export async function main(args) {
 }
 
 async function run(args, home, onTickError) {
+  if (args[0] === 'topic') {
+    const { addTopic, listTopics } = await import('../src/wb-topics.mjs');
+    if (args[1] === 'add' && args.length === 3) return console.log(JSON.stringify(await addTopic(home, args[2])));
+    if (args[1] === 'list' && args.length === 2) return console.log(JSON.stringify(listTopics(home), null, 2));
+    throw Error('用法：autopub topic add "<链接或一句话>" 或 autopub topic list');
+  }
   const { command, arg, options } = parse(args);
   if (command === 'app-server') return (await import('../src/server.mjs')).serve({home,port:Number(options.port ?? 47321)});
   if (command === 'launchd') return console.log(preview(home));

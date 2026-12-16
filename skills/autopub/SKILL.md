@@ -1,6 +1,6 @@
 ---
 name: autopub
-description: Claude 为账号主人把成片和制作卡变成多平台排期，核对发布、评论与需本人处理的事项。用于「把这条发了」「明天中午发」「评论区怎么样」。
+description: Claude 为账号主人把成片和制作卡变成多平台排期，核对发布、评论与需本人处理的事项。用于「收进选题库」「把这条发了」「明天中午发」「评论区怎么样」。
 ---
 
 # Claude 操作手册
@@ -12,6 +12,10 @@ description: Claude 为账号主人把成片和制作卡变成多平台排期，
 回答发布状况前先看 `autopub status` 的「上次 tick」，不是报告更新时间。没有心跳、失败或超过两倍 `tickMinutes` 未更新时，查 `logs/tick.err.log`、launchd 状态与 plist 的 Node 路径；预览时确认通知命令 `AUTOPUB_NOTIFY_CMD` 已带入 plist。
 
 核对 `~/.autopub/config.json` 中各平台的 `enabled` 和 `nickname`，确认目标适配器已到位。昵称未填时可用 `login` 查看实际昵称，真发必须完全匹配。不向停用平台补发。
+
+## 「收进选题库」
+
+用户在飞书发来链接或一句想法，明确说要收进选题库时，执行 `autopub topic add "<链接或一句话>"`。把原文作为一个独立的 argv 参数传入，不拼接成 shell 代码。相同链接返回已有选题，按返回的标题和状态答复。查看选题用 `autopub topic list`。只收录，不打开链接、不开会话、不发布。
 
 ## 「把这条发了」
 

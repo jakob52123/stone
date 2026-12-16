@@ -14,6 +14,7 @@ import { copyCli, taskRunner } from './app-tasks.mjs';
 
 import { createWorkbench } from './workbench.mjs';
 import { routes as bots, start as startBots } from './wb-bots.mjs';
+import { routes as topics, importTagged } from './wb-topics.mjs';
 import { routes as retro } from './wb-retro.mjs';
 import { routes as works } from './wb-works.mjs';
 import { routes as usage } from './wb-usage.mjs';
@@ -34,6 +35,7 @@ const workbenchFiles = new Map([
   ...['workbench.css', 'ui.js', 'chat.js', 'bot.js', 'shell.js', 'auth.js',
     'md.js', 'transcript.js', 'transcript.css', 'composer.js', 'composer-menus.js', 'composer.css',
     'layout-model.js', 'panes.css', 'palette.js', 'settings.js',
+    'mod-topics.js', 'mod-topics.css',
     ...['assets', 'skills', 'memory', 'acp', 'bots', 'retro', 'works', 'usage', 'capture', 'boards', 'review', 'copy'].flatMap(m => [`mod-${m}.js`, `mod-${m}.css`])].map(
     (f) => ['/wb/' + f, [f, f.endsWith('.css') ? 'text/css' : 'text/javascript']],
   ),
@@ -464,6 +466,8 @@ export async function startServer({ home, port = 47321, now = Date.now }) {
   try {
     token = await tokenFor(dir); // bind first; never invalidate a running service on EADDRINUSE
     await bench().recover();
+    modules.push(...topics({ home, workbench: bench() }));
+    await importTagged(home).catch(() => console.error('选题导入失败，请检查素材和选题文件'));
     atomic(info, JSON.stringify(record));
   } catch (e) {
     server.close();

@@ -55,7 +55,7 @@ function fixture(t) {
   return { home, call, file, json, seed, calls, boot, at, stop: () => service.stop(), tick: () => service.tick() };
 }
 
-test('定时交付 → 追问 → 退回当期 → 只交第二条给指定项目；反馈不改计划', async t => {
+test('定时交付 → 追问 → 退回当期 → 只收第二条进选题库；反馈不改计划', async t => {
   const f = fixture(t);
   f.seed('retro/works.json', [
     { title: '实验中', publishedAt: '2026-12-14T00:00:00Z', hypothesis: '跟拍能否更稳' },
@@ -98,20 +98,18 @@ test('定时交付 → 追问 → 退回当期 → 只交第二条给指定项�
   assert.equal(rejected.status, 'rejected');
   assert.deepEqual(rejected.feedback.map(v => [v.kind, v.text]), [['ask','第二条来源？'],['reject','还要现场图']]);
   assert.deepEqual(await f.call('delivery', { ...topic, period: other.period }), other);
-  const choose = { ...topic, projectId: 'p2', itemId: 'i2' };
-  await f.call('adopt', { ...choose, projectId: 'not-real' }, 400);
+  const choose = { ...topic, itemId: 'i2' };
   await f.call('adopt', { ...choose, itemIds: ['i1','i2'] }, 400);
   await f.call('adopt', { ...choose, itemId: ['i1','i2'] }, 400);
   await f.call('adopt', { ...choose, itemId: 'i4' }, 400);
   f.seed('projects/p2/inbox.json', [{ title: '此前的选题' }]);
-  await Promise.all([f.call('adopt', { ...choose, text: '不要对话', title: '伪造' }), f.call('adopt', { ...choose, itemId: 'i3', projectId: 'p1' }, 409)]);
+  await Promise.all([f.call('adopt', { ...choose, text: '不要对话', title: '伪造' }), f.call('adopt', { ...choose, itemId: 'i3' }, 409)]);
   const adopted = await f.call('delivery', topic);
   assert.equal(adopted.status, 'adopted'); assert.equal(adopted.adopted.itemId, 'i2');
-  assert.equal(adopted.adopted.projectId, 'p2');
-  assert.deepEqual(f.json('projects/p2/inbox.json'), [{ title: '此前的选题' }, {
-    title: items[1].title, evidence: items[1].evidence, assets: d.items[1].assets,
-    deliveryId: d.id, itemId: 'i2', botId: 'topic', period,
-  }]);
+  const rows = f.json('topics.json');
+  assert.equal(rows.length, 1); assert.equal(adopted.adopted.topicId, rows[0].id);
+  assert.equal(rows[0].title, items[1].title); assert.deepEqual(rows[0].assets, d.items[1].assets);
+  assert.deepEqual(f.json('projects/p2/inbox.json'), [{ title: '此前的选题' }]);
   assert.ok(!existsSync(f.file('projects/p1/inbox.json')) && !existsSync(f.file('sessions.json')));
   assert.equal(readFileSync(plan, 'utf8'), original); assert.equal(statSync(plan).ino, inode);
   assert.equal(f.calls.length, 1); // 追问使用对话通道，不触发交付。
@@ -186,19 +184,32 @@ test('应用每分钟检查，stop 清掉定时器；一次执行未结束不会
   assert.equal(f.calls.length, 1);
 });
 
-test('两次原子写之间中断，同一选择重试不重复写，也不能改投别的项目', async t => {
+test('复盘采纳：两次原子写之间中断，同一选择重试不重复写，也不能改投别的项目', async t => {
   const f = fixture(t); await f.boot();
   f.at('2026-12-15T09:00'); await f.tick();
   const d = await f.call('delivery', topic);
+  const retro = { botId: 'retro', period };
+  f.seed(`bots/retro/deliveries/${period}.json`, { ...d, ...retro });
+  await f.call('adopt', { ...retro, projectId:'not-real', itemId:'i1' }, 400);
+  const prior = { ...retro, period: '2026-12-14' };
+  f.seed(`bots/retro/deliveries/${prior.period}.json`, { ...d, ...prior, id: 'd-prior' });
+  f.seed('projects/p2/inbox.json', [{ title: '此前的选题' }]);
+  await f.call('adopt', { ...prior, projectId: 'p2', itemId: 'i2' });
+  const expected = [{ title: '此前的选题' }, {
+    title: items[1].title, evidence: items[1].evidence, assets: d.items[1].assets,
+    deliveryId: 'd-prior', itemId: 'i2', ...prior,
+  }];
+  assert.deepEqual(f.json('projects/p2/inbox.json'), expected);
+  assert.equal((await f.call('delivery', prior)).adopted.projectId, 'p2');
   const pending = { projectId:'p1', itemId:'i1', at:d.createdAt };
-  f.seed(`bots/topic/deliveries/${period}.json.adopting`, pending);
+  f.seed(`bots/retro/deliveries/${period}.json.adopting`, pending);
   const inbox = [{ deliveryId:d.id, itemId:'i1', title:d.items[0].title }];
   f.seed('projects/p1/inbox.json', inbox);
-  await f.call('adopt', { ...topic, projectId:'p2', itemId:'i2' }, 409);
-  await f.call('adopt', { ...topic, projectId:'p1', itemId:'i1' });
+  await f.call('adopt', { ...retro, projectId:'p2', itemId:'i2' }, 409);
+  await f.call('adopt', { ...retro, projectId:'p1', itemId:'i1' });
   assert.deepEqual(f.json('projects/p1/inbox.json'), inbox);
-  assert.ok(!existsSync(f.file('projects/p2/inbox.json')));
-  assert.deepEqual((await f.call('delivery', topic)).adopted, pending);
+  assert.deepEqual(f.json('projects/p2/inbox.json'), expected);
+  assert.deepEqual((await f.call('delivery', retro)).adopted, pending);
 });
 
 test('WB-08 模块缺席时本期仍可打开，并明确提示复盘模块未接', async t => {

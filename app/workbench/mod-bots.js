@@ -316,6 +316,13 @@ export function mountConversation(view, ctx, id, options = {}) {
   } };
 }
 
+export function adoptCandidate(button, delivery, projects, post, insert) {
+  if (delivery.botId === 'topic') {
+    return post('adopt', { period: delivery.period, itemId: button.closest('[data-item]').dataset.item });
+  }
+  insert(button, `<div class="projectPicker" data-toggle="adopt" data-testid="project-picker">${projects.map(p => `<button class="option" data-project="${esc(p.id)}" data-testid="project-option">${ic('folder',14)}${esc(p.name)}</button>`).join('') || '无可用项目'}</div>`);
+}
+
 export async function mount(el, ctx) {
   const id = ctx.botId || 'topic', list = ctx.botList;
   const api = (method, path, data) => ctx.api(method, base + path, data);
@@ -390,7 +397,7 @@ export async function mount(el, ctx) {
     }
     if (key === 'return') insert(button, `<form class="returnForm" data-toggle="return" data-form="reject">
       <textarea name="text" aria-label="退回原因" class="field" required maxlength="4000"></textarea><button>确认退回</button></form>`);
-    if (key === 'adopt') insert(button, `<div class="projectPicker" data-toggle="adopt" data-testid="project-picker">${projects.map(p => `<button class="option" data-project="${esc(p.id)}" data-testid="project-option">${ic('folder',14)}${esc(p.name)}</button>`).join('') || '无可用项目'}</div>`);
+    if (key === 'adopt') return adoptCandidate(button, d, projects, post, insert);
   }
   host.onchange = e => {
     if (e.target.name === 'frequency') find('[name="weekday"]').hidden = e.target.value === 'daily';
