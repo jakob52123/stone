@@ -1,6 +1,7 @@
 import { $, $$, btn, chevron, dialog, esc, ic, labels, logo, pathInput, post, projectStates,
   projectTones, readError, safeURL, say, skeleton, svg, test } from './ui.js';
 import { chat, projectViews } from './chat.js';
+import { openAgentLaunch } from './agent-picker.js';
 import { focusedSession, groupOf, legacyLayout, migrate, openSessions, visibleSessions } from './layout-model.js';
 import { palette } from './palette.js';
 import { mount as settings, help } from './settings.js';
@@ -176,7 +177,7 @@ function sidebar() {
     const rows = all.filter(s => more.has(p.id) || important(s) || quota-- > 0);
     const state = all.some(s => s.status !== 'idle');
     return `<section class="group" ${test('project-group')}><div class="projectLine"><button ${test('project-row')}
-      data-do="fold" data-id="${p.id}" aria-expanded="${!closed}" title="${esc(p.path)}"><span data-part="monogram">${esc(Array.from(p.name)[0])}</span><span class="projectName cut">${esc(p.name)}</span>${closed && state ? '<span data-part="fold-dot"></span>' : ''}<span data-part="chevron">${chevron(12)}</span></button>${btn('plus', '新会话 ⌘N', 'new-project', `data-id="${p.id}"`, 14)}</div>` +
+      data-do="fold" data-id="${p.id}" aria-expanded="${!closed}" title="${esc(p.path)}"><span data-part="monogram">${esc(Array.from(p.name)[0])}</span><span class="projectName cut">${esc(p.name)}</span>${closed && state ? '<span data-part="fold-dot"></span>' : ''}<span data-part="chevron">${chevron(12)}</span></button>${btn('plus', '新会话 ⌘N', 'new-project', `data-id="${p.id}" aria-haspopup="dialog" aria-expanded="false"`, 14)}</div>` +
       (closed ? '' : rows.map(s => {
         shown.add(s.id);
         const active = s.id === focused;
@@ -370,12 +371,16 @@ function view() {
   else if (!section) panes.draw();
   sidebar();
 }
-function chooseProject() {
+function launchProject(pid, initial = '') {
+  const trigger = $(`#groups [data-do=new-project][data-id="${CSS.escape(pid)}"]`);
+  return openAgentLaunch(trigger, store, options => newSession(pid, options), reportError, initial);
+}
+function chooseProject(launch = false) {
   const pid = session(current())?.project;
-  if (pid || store.projects.length === 1) return newSession(pid || store.projects[0].id);
+  if (pid || store.projects.length === 1) return (launch ? launchProject : newSession)(pid || store.projects[0].id);
   if (!store.projects.length) return action('add');
   const d = dialog('选择项目', store.projects.map(p =>
-    `<button class="option" data-do="new-project" data-id="${p.id}">${ic('folder', 14)}${esc(p.name)}</button>`
+    `<button class="option" data-do="${launch ? 'new-project' : 'choose-project'}" data-id="${p.id}">${ic('folder', 14)}${esc(p.name)}</button>`
   ).join(''));
   $('button', d)?.focus();
 }
@@ -435,8 +440,8 @@ async function action(name, id, el) {
     case 'select': return select(id);
     case 'bot': return openBot();
     case 'new-publish': openBot(); return bots.openForm();
-    case 'new-project': return newSession(id);
-    case 'choose-project': return chooseProject();
+    case 'new-project': return id ? launchProject(id) : chooseProject(true);
+    case 'choose-project': return id ? newSession(id) : chooseProject();
     case 'fold': return foldProject(id);
     case 'more': more.add(id); return sidebar();
     case 'search': return search();
@@ -453,13 +458,13 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-do],[data-bot-action]');
   if (el) dispatch(el.dataset.do, el.dataset.id, el);
 });
-const nativeCommands = { settings: 'settings', toggleSide: 'side', togglePanel: 'panel', openSession: 'select', newSession: 'choose-project' };
+const nativeCommands = { settings: 'settings', toggleSide: 'side', togglePanel: 'panel', openSession: 'select', newSession: 'new-project' };
 window.__wbCommand = (name, arg) => {
   if (Object.hasOwn(nativeCommands, name) && !$('dialog[open]')) dispatch(nativeCommands[name], arg);
 };
 // Orca v1.4.304 src/shared/keybindings/definitions-core-1..4.ts. WP5 maps 1–9 to tabs.
 const shortcuts = {
-  k: 'search', b: 'side', l: 'panel', t: 'choose-project', n: 'choose-project', ',': 'settings',
+  k: 'search', b: 'side', l: 'panel', t: 'choose-project', n: 'new-project', ',': 'settings',
   d: 'splitRight', 'shift+d': 'splitDown', w: 'closeTab', 'shift+t': 'reopenClosed',
   ']': 'focusNext', '[': 'focusPrev', 'shift+]': 'nextTab', 'shift+[': 'prevTab',
   'shift+enter': 'toggleZoom', 'alt+arrowleft': 'back', 'alt+arrowright': 'forward', r: 'reserve',
@@ -474,10 +479,15 @@ document.addEventListener('keydown', e => {
     const chord = (e.altKey ? 'alt+' : '') + (e.shiftKey ? 'shift+' : '') + key;
     command = /^[1-9]$/.test(chord) ? 'selectTab' : shortcuts[chord];
   }
+  if (ready && e.target.dataset?.do === 'new-project' && !e.metaKey && !e.ctrlKey && !e.altKey &&
+      (key === 'arrowdown' || (e.key.length === 1 && e.key !== ' '))) {
+    e.preventDefault();
+    return launchProject(e.target.dataset.id, e.key.length === 1 ? e.key : '');
+  }
   if (!command) return;
   e.preventDefault();
   if (command === 'reserve') return;
-  if (['search', 'side', 'panel', 'choose-project', 'settings', 'back', 'forward'].includes(command)) return dispatch(command);
+  if (['search', 'side', 'panel', 'choose-project', 'new-project', 'settings', 'back', 'forward'].includes(command)) return dispatch(command);
   if (!ready || section || l.bot) return;
   const handled = panes.command(command, command === 'selectTab' ? Number(key) : undefined);
   if (command === 'closeTab' && handled === false && bridge) send('closeWindow');

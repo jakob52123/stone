@@ -4,6 +4,13 @@
 
 https://github.com/stablyai/orca
 
+Includes the native chat option controls and agent launch picker adapted for the
+workbench, and the following icons under `app/workbench/agent-icons/`:
+
+- Claude and Codex (OpenAI): `src/renderer/src/components/status-bar/accounts/provider-icons.tsx`
+- Pi: `src/renderer/src/components/agent/icons/agent-icon-glyphs.tsx` (pi.dev/favicon.svg)
+- Gemini CLI: `src/shared/agent-icons/gemini.png`
+
 ```text
 MIT License
 

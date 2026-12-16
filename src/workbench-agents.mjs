@@ -37,7 +37,9 @@ export function installed(demo) {
 
 // NativeChatModelCombobox.tsx / NativeChatEffortSlider.tsx (Orca v1.4.304):
 // advertise discrete stops per driver. No CLI has a separate show-thinking flag.
-const models = rows => rows.map(([id, label]) => ({ id, label }));
+// Orca v1.4.304 native-chat-model-description.ts + zh.json: only canonical Claude IDs.
+const descriptions = { sonnet: '高效处理日常任务', opus: '最适合日常复杂任务', haiku: '快速回答的最快选择' };
+const models = rows => rows.map(([id, label]) => ({ id, label, ...(descriptions[id] && { description: descriptions[id] }) }));
 export const choices = {
   claude: { models: models([['sonnet', 'Sonnet'], ['opus', 'Opus'], ['haiku', 'Haiku']]),
     efforts: ['low', 'medium', 'high', 'xhigh', 'max'] },

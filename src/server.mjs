@@ -33,8 +33,10 @@ import { registry } from './wb-acp-agents.mjs';
 
 const workbenchFiles = new Map([
   ['/', ['index.html', 'text/html']],
+  ['/wb/agent-icons/gemini.png', ['agent-icons/gemini.png', 'image/png']],
   ...['workbench.css', 'ui.js', 'chat.js', 'bot.js', 'shell.js', 'auth.js',
     'md.js', 'transcript.js', 'transcript.css', 'composer.js', 'composer-menus.js', 'composer.css',
+    'agent-picker.js', 'agent-picker.css', 'agent-icons/glyphs.js',
     'layout-model.js', 'panes.css', 'palette.js', 'settings.js',
     'mod-accounts.js', 'mod-accounts.css',
     'mod-topics.js', 'mod-topics.css',

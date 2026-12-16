@@ -1,5 +1,4 @@
-import { $, $$, esc, ic, labels, logo, test } from './ui.js';
-import { moduleApi } from './auth.js';
+import { $, esc, ic } from './ui.js';
 
 // Orca v1.4.304: composer/pickers/use-native-chat-mention-files.ts (20 results),
 // composer/editor/use-native-chat-composer-keydown.ts (wrap, never submit while loading).
@@ -96,68 +95,4 @@ export function attachMentionMenu(input, { id, post, signal, onError }) {
     e.preventDefault();
     return true;
   } };
-}
-
-// Orca v1.4.304: session/options/controls/{NativeChatModelCombobox,NativeChatEffortSlider}.tsx.
-// Keep CLI order. WP3 uses discrete buttons instead of a continuous thumb.
-const level = value => ({ off: '关闭', minimal: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', max: '最高' })[value] || value;
-export function pickerLabel(s, choices) {
-  const { model, effort } = s.options || {};
-  const name = choices?.models.find(row => row.id === model)?.label || model || labels[s.agent] || '未安装';
-  return `${logo(s.agent)}<span class="cut">${esc(name)}</span>${effort ? `<small>${esc(level(effort))}</small>` : ''}${ic('down', 12)}`;
-}
-
-export function openPicker(trigger, s, store, choose) {
-  const { models = [], efforts = [] } = store.choices?.[s.agent] || {};
-  const { model, effort } = s.options || {};
-  const row = (key, value, title, checked, disabled = false) =>
-    `<button type="button" class="option" role="menuitemradio" aria-checked="${checked}" data-${key}="${esc(value)}" tabindex="-1" ${disabled ? 'disabled' : ''}>${key === 'agent' ? logo(value) : ''}<span class="cut">${esc(title)}</span>${checked ? ic('check', 14) : ''}</button>`;
-  const menu = document.createElement('div');
-  menu.className = 'pop wbAgents composerPicker';
-  menu.popover = 'auto';
-  menu.innerHTML = `<div role="menu" tabindex="-1" aria-label="选择 Agent" ${test('agent-menu')}>
-    <div role="group" aria-label="Agent">${Object.keys(labels).map(a => row('agent', a, labels[a], a === s.agent, !store.agents.includes(a) || a === 'gemini')).join('')}</div>
-    ${models.length ? `<div class="composerModels" role="group" aria-label="模型">${row('model', '', '默认', !model)}${models.map(m => row('model', m.id, m.label, m.id === model)).join('')}</div>` : ''}
-    ${efforts.length ? `<div class="composerEffort" role="group" aria-label="推理档">${['', ...efforts].map(v => row('effort', v, level(v) || '默认', v === (effort || ''))).join('')}</div>` : ''}
-  </div>`;
-  ($('#floating') || document.body).append(menu);
-  const close = () => {
-    trigger.setAttribute('aria-expanded', 'false');
-    menu.remove();
-  };
-  menu.ontoggle = e => { if (e.newState === 'closed' && menu.isConnected) close(); };
-  menu.showPopover();
-  trigger.setAttribute('aria-expanded', 'true');
-  const r = trigger.getBoundingClientRect();
-  menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + 'px';
-  menu.style.top = Math.max(8, r.top - menu.offsetHeight - 4) + 'px';
-  const selected = $('[data-agent][aria-checked=true]:enabled', menu) || $('button:enabled', menu);
-  (selected || menu.firstChild).focus({ preventScroll: true });
-  if (store.agents.includes('gemini')) {
-    moduleApi('GET', '/api/wb/acp/agents').then(({ agents }) => {
-      $('[data-agent=gemini]', menu).disabled = !agents.find(a => a.id === 'gemini')?.available;
-    }).catch(() => {}); // Remain disabled when the availability probe fails.
-  }
-  menu.onkeydown = e => {
-    if (e.isComposing || e.keyCode === 229 || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
-    const buttons = $$('button:enabled', menu);
-    const i = buttons.indexOf(document.activeElement);
-    const step = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (step && buttons.length) buttons[(i + step + buttons.length) % buttons.length].focus();
-    else if (e.key === 'Home') buttons[0]?.focus();
-    else if (e.key === 'End') buttons.at(-1)?.focus();
-    else if (e.key === 'Enter') buttons[i]?.click();
-    else if (e.key === 'Escape') { close(); trigger.focus({ preventScroll: true }); }
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  menu.onclick = e => {
-    const button = e.target.closest('button:enabled');
-    if (!button) return;
-    close();
-    trigger.focus({ preventScroll: true });
-    if (button.getAttribute('aria-checked') !== 'true') choose(button.dataset);
-  };
-  return close;
 }

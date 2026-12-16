@@ -1,3 +1,5 @@
+@import './agent-picker.css';
+
 /* Orca v1.4.304 NativeChatQueuedMessageList.tsx: text-xs, rounded-lg, max-h-40. */
 .composerQueue, .composerError {
   margin:0 0 8px;
@@ -25,7 +27,6 @@
 .composerBox .fileChip img { flex:none; }
 .composerBox .draftWarning { position:absolute; right:9px; top:8px; color:var(--yellow); }
 .composerBox .draftWarning:not([hidden]) ~ :is(.editor,.files) { padding-right:26px; }
-.composerBox .controls .picker small { font-size:11px; flex:none; }
 /* Same attachment seam as mod-skills. Anchor to the card, not to the queue. */
 .composerBox > .banner, .composerBox > .wb-skills.banner {
   position:absolute;
@@ -43,25 +44,3 @@
 .mentionList .option svg { color:var(--muted); }
 .mentionList .option[aria-selected=true] { background:var(--f10); }
 .mentionList .option .cut { text-align:left; }
-/* NativeChatModelCombobox.tsx: preserve the CLI order and 233px/60vh list cap.
-   NativeChatEffortSlider.tsx: 28px track and 180ms glide, discrete per WP3. */
-.pop.wbAgents.composerPicker { inset:auto; margin:0; width:284px; color:var(--fg); overscroll-behavior:contain; }
-.composerPicker [role=group] + [role=group] { margin-top:4px; border-top:1px solid var(--line); padding-top:4px; }
-.composerPicker .composerModels { overflow:auto; max-height:min(233px,60vh); }
-.composerPicker .option { min-height:28px; font-size:13px; border-radius:5px; }
-.composerPicker .option:focus-visible { background:var(--f10); outline:none; }
-.composerPicker .option:disabled { color:var(--muted); }
-.composerEffort { display:flex; flex-wrap:wrap; gap:2px; }
-.composerEffort .option {
-  width:auto;
-  flex:1 0 auto;
-  justify-content:center;
-  gap:2px;
-  padding:0 6px;
-  font-size:12px;
-  color:var(--muted);
-  transition:background 180ms cubic-bezier(.22,.8,.3,1);
-}
-.composerEffort .option[aria-checked=true] { background:var(--f6); color:var(--fg); }
-.composerEffort .option:focus-visible { outline:1px solid var(--hot); }
-@media (prefers-reduced-motion:reduce) { .composerEffort .option { transition:none; } }

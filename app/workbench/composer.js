@@ -2,8 +2,12 @@ import { $, btn, esc, ic, pathInput, post as defaultPost, say as defaultSay, svg
 import { moduleApi, request, shortError } from './auth.js';
 import { attachSkillMenu } from './mod-skills.js';
 import { ring } from './mod-usage.js';
-import { mount as works } from './mod-works.js';
-import { attachMentionMenu, openPicker, pickerLabel } from './composer-menus.js';
+import { attachMentionMenu } from './composer-menus.js';
+import { openSessionPicker, updateTrigger } from './agent-picker.js';
+
+// Bot views remount on navigation. A picked harness belongs to its thread, never
+// to the scheduled Bot or another open pane, until this composer actually sends.
+const pendingTargets = new Map();
 
 const usageReads = new WeakMap();
 // The shell owns native file callbacks and the asset panel, even in a Bot view.
@@ -75,12 +79,13 @@ export function createDraft(id, store, post, warn) {
       if (!timer && dirty && rev !== revision && !d.sending) flush();
     });
   }
-  async function send(payload) {
+  async function send(payload, beforeSend) {
     const rev = revision, body = { id, ...snapshot(), ...payload };
     d.sending = true;
     clearTimeout(timer);
     try {
       await pending;
+      if (beforeSend) await beforeSend();
       await post('send', body);
       if (revision === rev) {
         d.text = '';
@@ -211,7 +216,7 @@ export function createComposer(ctx) {
     const view = mounted.get(id);
     if (!view) return;
     const s = session(id), d = draft(id);
-    $('.send', view.dock).disabled = !isBusy(s) && !!(!s.agent || !d.text.trim() || d.sending || d.uploading || d.switching);
+    $('.send', view.dock).disabled = !isBusy(s) && !!((!s.agent && !pendingTargets.has(id)) || !d.text.trim() || d.sending || d.uploading || d.switching);
     $('.picker', view.dock).disabled = !!(isBusy(s) || d.sending || d.switching);
   }
   function chips(id) {
@@ -232,7 +237,7 @@ export function createComposer(ctx) {
     button.setAttribute('aria-label', busy ? '停止' : '发送');
     button.title = busy ? '停止 Esc' : '发送 ↵';
     button.innerHTML = ic(busy ? 'circleStop' : 'up');
-    $('.picker', p).innerHTML = pickerLabel(s, store.choices?.[s.agent]);
+    updateTrigger($('.picker', p), s, store.choices, pendingTargets.get(s.id));
     sendState(s.id);
     $('.wb-usage-slot', p)?.remove();
     if (!s.botId && !busy && s.messages.length) {
@@ -344,55 +349,47 @@ export function createComposer(ctx) {
     window.__wbPastePaths = paths => nativeFiles(paths, document.activeElement);
   }
 
-  function cancelHandoff(view) {
-    view.handoff?.cleanup?.();
-    view.handoff?.host.remove();
-    view.handoff = null;
-    $('.compose', view.dock).inert = false;
-  }
-  async function switchAgent(view, s, toAgent) {
-    const { id, project: projectId, agent: fromAgent } = s;
-    if (!projectId || !fromAgent || !ctx.moduleCtx?.openSession) return post('agent', { id, agent: toAgent });
-    const d = draft(id), host = document.createElement('div');
-    const entry = view.handoff = { host };
-    host.className = 'handoffSlot scroll';
-    view.dock.before(host);
-    $('.compose', view.dock).inert = true;
-    try {
-      const cleanup = await works(host, {
-        ...ctx.moduleCtx, isBusy: () => session(id)?.running, onCancel: () => cancelHandoff(view),
-        handoff: { projectId, fromAgent, toAgent, selectedRefs: [...d.assets.values()].map(a => a.id).filter(Boolean),
-          scope: d.text.trim() || '待指定' },
-        openSession: (pid, options) => ctx.moduleCtx.openSession(pid, { ...options, owner: id, board: d.board, pickSkills: d.pickSkills }),
-      });
-      if (view.handoff !== entry) return cleanup();
-      entry.cleanup = cleanup;
-      const card = $('[data-testid=handoff-card]', host);
-      if (card) card.focus();
-      else cancelHandoff(view);
-    } catch (error) { cancelHandoff(view); throw error; }
-  }
+  // Orca v1.4.304 NativeChatHarnessSwitcherPopover: live options write now;
+  // switching providers is cancelable until the next send, on the original id.
   async function choose(view, selection) {
     const { id } = view, s = session(id), d = draft(id);
-    if (isBusy(s) || d.switching || mounted.get(id) !== view) return;
-    d.switching = true;
-    sendState(id);
-    try {
-      if (selection.agent) return await switchAgent(view, s, selection.agent);
-      const { model = s.options?.model, effort = s.options?.effort } = selection;
-      await post('options', { id, model: model || null, effort: effort || null });
-    } finally {
-      d.switching = false;
+    if (mounted.get(id) !== view || isBusy(s) || d.sending || d.switching) throw Error('会话忙碌');
+    const { agent, options } = selection;
+    if (agent === s.agent) {
+      if (options.model !== s.options?.model || options.effort !== s.options?.effort) {
+        d.switching = true;
+        sendState(id);
+        try {
+          await post('options', { id, ...options });
+          // The HTTP reply can precede the stream snapshot.
+          if (session(id) === s) s.options = options;
+        } catch (error) {
+          report(id, error, () => run(id, () => choose(view, selection)));
+          throw error;
+        } finally {
+          d.switching = false;
+          sendState(id);
+        }
+      }
+      pendingTargets.delete(id);
+    } else pendingTargets.set(id, selection);
+    if (mounted.get(id) === view) {
+      updateTrigger($('.picker', view.dock), session(id), store.choices, pendingTargets.get(id));
       sendState(id);
-      const picker = $('.picker', view.dock);
-      if (s.botId && selection.agent === s.agent && mounted.get(id) === view &&
-          (document.activeElement === picker || document.activeElement === document.body)) picker.click();
-      else if (!view.handoff && document.activeElement === document.body && focusedId() === id) focus(id, { restore: true });
     }
+  }
+  function showPicker(view, trigger, initial = '') {
+    const { id } = view;
+    view.closePicker?.();
+    view.closePicker = openSessionPicker(trigger, store, {
+      session: session(id), target: pendingTargets.get(id), initial,
+      save: selection => choose(view, selection), restore: () => focus(id, { restore: true }),
+    });
   }
   async function send(id) {
     const view = mounted.get(id), d = draft(id), s = session(id);
-    if (!view || d.sending || d.uploading || d.switching || view.handoff || !s.agent || !d.text.trim()) return;
+    const target = pendingTargets.get(id);
+    if (!view || d.sending || d.uploading || d.switching || (!s.agent && !target) || !d.text.trim()) return;
     const command = d.text.trim();
     if (!isBusy(s) && !d.board && !d.files.length && !d.skills && !d.pickSkills) {
       const name = Object.keys(projectViews).find(k => [projectViews[k], '打开' + projectViews[k]].includes(command));
@@ -409,7 +406,13 @@ export function createComposer(ctx) {
     if ((board || d.pickSkills) && !d.skills) return view.skills.open();
     view.mentions.close();
     try {
-      const sending = d.send({ board, skillIds: d.skills?.selection.ids || [] });
+      const sending = d.send({ board, skillIds: d.skills?.selection.ids || [] }, target && (async () => {
+        await post('agent', { id, agent: target.agent });
+        const { model, effort } = target.options;
+        if (model || effort) await post('options', { id, model, effort });
+        pendingTargets.delete(id);
+        update(session(id));
+      }));
       sendState(id);
       if (await sending) {
         const target = mounted.get(id);
@@ -426,8 +429,7 @@ export function createComposer(ctx) {
     if (!view || !view.dock.contains(el)) return false;
     const d = draft(id);
     if (action === 'agents') {
-      view.closePicker?.();
-      view.closePicker = openPicker(el, session(id), store, selection => run(id, () => choose(view, selection)));
+      showPicker(view, el);
     } else if (action === 'attach') {
       const file = await pathInput('attachment');
       if (file) attach(id, [file]);
@@ -461,6 +463,10 @@ export function createComposer(ctx) {
     if (e.isComposing || e.keyCode === 229 || e.defaultPrevented || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
     const { id, input, mentions } = view, s = session(id);
     if (e.target === input && mentions.keydown(e)) return;
+    if (e.target.dataset?.do === 'agents' && (e.key === 'ArrowDown' || (e.key.length === 1 && e.key !== ' '))) {
+      e.preventDefault();
+      return showPicker(view, e.target, e.key.length === 1 ? e.key : '');
+    }
     if (e.key === 'Escape' && isBusy(s) && !e.repeat && !document.querySelector('dialog[open], :popover-open')) {
       e.preventDefault();
       run(id, () => post('stop', { id }));
@@ -477,7 +483,7 @@ export function createComposer(ctx) {
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.target !== document.body) return;
     const view = mounted.get(focusedId());
-    if (view?.input.getClientRects().length && !view.handoff) keydown(view, e);
+    if (view?.input.getClientRects().length) keydown(view, e);
   }, opts);
   function mount(dock, id) {
     if (mounted.get(id)?.dock === dock) return update(session(id));
@@ -488,7 +494,7 @@ export function createComposer(ctx) {
       <div class="composerBox"><div class="compose" ${test('composer')}>
       <span class="draftWarning" title="未保存" role="img" aria-label="未保存" ${d.failed ? '' : 'hidden'}>${ic('triangleAlert', 12)}</span>
       <div class="files"></div><div class="editor"><textarea class="prompt" rows="2" ${test('composer-input')} aria-label="消息" placeholder="消息"></textarea></div>
-      <div class="controls row">${btn('clip', '添加附件', 'attach')}<button class="picker" ${test('agent-picker')} data-do="agents" aria-haspopup="menu" aria-expanded="false"></button><button class="send" ${test('send')}></button></div></div></div>
+      <div class="controls row">${btn('clip', '添加附件', 'attach')}<button class="picker" ${test('agent-picker')} data-do="agents" aria-haspopup="dialog" aria-expanded="false"></button><button class="send" ${test('send')}></button></div></div></div>
       <div class="workspace row"><span class="row cut">${ic('folder', 12)}${esc(info?.name || s.botName || 'Bot')}</span></div>`;
     const input = $('.prompt', dock), life = new AbortController(), { signal } = life;
     const view = { id, dock, input, life };
@@ -518,7 +524,6 @@ export function createComposer(ctx) {
     view.life.abort();
     view.closePicker?.();
     view.skills.destroy();
-    cancelHandoff(view);
     draft(id).flush();
     view.dock.replaceChildren();
   }

@@ -14,7 +14,8 @@ class Surface extends EventTarget {
   dataset = {};
   style = {};
   children = [];
-  classList = { add() {} };
+  classList = { add() {}, toggle() {} };
+  toggleAttribute() {}
   innerHTML = '';
   insertAdjacentHTML(_, html) { this.innerHTML += html; }
   setAttribute() {}
@@ -33,7 +34,7 @@ class Surface extends EventTarget {
 class Observer { observe() {} disconnect() {} }
 Object.assign(globalThis, { window: new EventTarget(), document: new Surface(), location: { hash: '' },
   MutationObserver: Observer, IntersectionObserver: Observer, ResizeObserver: Observer,
-  innerWidth: 1000, cancelAnimationFrame() {} });
+  innerWidth: 1000, innerHeight: 800, cancelAnimationFrame() {} });
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem() { return null; }, setItem() {}, removeItem() {},
 } });
@@ -78,10 +79,11 @@ async function render(t, f) {
   document.querySelector = s => s === '#floating' ? floating : s === '[data-testid=agent-menu]' ? floating.menu : null;
   floating.append = node => {
     floating.menu = node;
-    node.querySelector = selector => selector.includes('gemini') ? null : trigger;
-    node.disabledRows = [...node.innerHTML.matchAll(/<button[^>]+data-agent="(\w+)"[^>]+disabled>/g)]
-      .map(([, agent]) => Object.assign(new Surface(), { dataset: { agent } }));
-    node.querySelectorAll = selector => selector === '[data-agent]:disabled' ? node.disabledRows : [];
+    node.body = new Surface();
+    node.models = new Surface();
+    node.querySelector = selector => selector === '.pkBody' ? node.body : new Surface();
+    node.body.querySelector = selector => selector === '[role=listbox]' ? node.models :
+      selector.startsWith('[data-row') ? null : new Surface();
   };
   view.querySelector = dock.querySelector = find;
   dock.children = [input, trigger, send];
@@ -127,12 +129,15 @@ test('输入框打开菜单切换 Codex，下一次 Enter 由 BOT-02 的 Codex C
   click();
   await until(() => floating.menu?.onclick);
   const menu = floating.menu;
-  const agent = menu.innerHTML.match(/data-agent="(codex)"[^>]*>/)[1];
-  assert.match(menu.disabledRows.find(row => row.dataset.agent === 'pi').innerHTML, /未安装/);
-  menu.onclick({ target: { closest: () => ({ dataset: { agent }, getAttribute: () => 'false' }) } });
-  await until(() => trigger.innerHTML.includes('Codex') && !trigger.disabled && floating.menu !== menu);
-  assert.match(floating.menu.innerHTML, /data-model="gpt-5\.4"/);
-  assert.match(floating.menu.innerHTML, /data-effort="high"/);
+  const agent = menu.body.innerHTML.match(/data-agent="(codex)"[^>]*>/)[1];
+  assert.match(menu.body.innerHTML, /Pi 未安装[^>]+data-agent="pi" disabled/);
+  await menu.onclick({ target: { closest: () => ({ dataset: { agent } }) } });
+  assert.equal(floating.menu, menu); // Orca keeps the search and rail mounted.
+  assert.match(trigger.innerHTML, /Codex/);
+  assert.match(menu.models.innerHTML, /data-model="gpt-5\.4"/);
+  assert.match(menu.body.innerHTML, /data-effort-stop="high"/);
+  assert.match(menu.body.innerHTML, /role="status"[^<]*Codex/);
+  assert.equal((await f.thread()).agent, 'claude'); // Cancelable up to send.
   input.value = '拍什么？';
   input.dispatchEvent(new Event('input'));
   const enter = new Event('keydown', { cancelable: true });

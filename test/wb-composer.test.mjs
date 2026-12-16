@@ -16,7 +16,7 @@ for (const name of ['sessionStorage', 'localStorage']) {
   } });
 }
 const { createComposer, createDraft, recall, upload } = await import('../app/workbench/composer.js');
-const { pickerLabel } = await import('../app/workbench/composer-menus.js');
+const { updateTrigger } = await import('../app/workbench/agent-picker.js');
 
 function type(draft, text) { draft.text = text; draft.changed(); }
 
@@ -125,7 +125,9 @@ test('image uploads use ordered 64 KiB chunks and preserve bytes', async t => {
 
 test('picker escapes model labels and falls back to the Agent name', () => {
   const s = { agent: 'claude', options: { model: 'm', effort: 'high' } };
-  const html = pickerLabel(s, { models: [{ id: 'm', label: '<x>' }] });
-  assert.match(html, /&lt;x&gt;/); assert.match(html, /<small>高<\/small>/);
-  assert.match(pickerLabel({ agent: 'claude' }), /Claude Code/);
+  const trigger = { setAttribute() {} };
+  updateTrigger(trigger, s, { claude: { models: [{ id: 'm', label: '<x>' }] } });
+  assert.match(trigger.innerHTML, /&lt;x&gt;/); assert.match(trigger.innerHTML, />High<\/span>/);
+  updateTrigger(trigger, { agent: 'claude' });
+  assert.match(trigger.innerHTML, /Claude Code/);
 });
