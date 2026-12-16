@@ -138,7 +138,14 @@ import WebKit
               origin.protocol == "http", origin.host == "127.0.0.1", (origin.port == config.port || (origin.port == 0 && config.port == 80)), config.local(view.url),
               let body = message.body as? [String: Any], let cmd = body["cmd"] as? String else { return }
         switch cmd {
-        case "dragWindow": view.dragWindow()
+        case "dragWindow":
+            let result = view.dragWindow(), path = config.logPath
+            DispatchQueue.global(qos: .utility).async {
+                let fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW, 0o600)
+                guard fd >= 0 else { return }
+                let log = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+                try? log.write(contentsOf: Data("\(Date()) dragWindow received: \(result)\n".utf8))
+            }
         case "zoomWindow": view.window?.performZoom(nil)
         case "closeWindow": view.window?.performClose(nil)
         case "pasteFiles": view.pasteFiles()

@@ -1,6 +1,17 @@
 import AppKit
 import ServiceManagement
 
+// Capture before AppKit dispatches to WebKit's hit view. The script message
+// can arrive after currentEvent has changed, or after the button was released.
+@MainActor private final class MainWindow: NSWindow {
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown || event.type == .leftMouseUp {
+            (contentView as? WebView)?.lastMouseDown = event.type == .leftMouseDown ? event : nil
+        }
+        super.sendEvent(event)
+    }
+}
+
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let chinese = Locale.preferredLanguages.first.map { Locale.Language(identifier: $0).languageCode == "zh" } == true
     private func localized(_ zh: String, _ en: String) -> String { chinese ? zh : en }
@@ -10,7 +21,7 @@ import ServiceManagement
     private let offscreen = ProcessInfo.processInfo.environment["AUTOPUB_APP_OFFSCREEN"] == "1" && ProcessInfo.processInfo.environment["AUTOPUB_APP_CONFIG"] != nil
     // Orca v1.4.304 main/window/createMainWindow.ts: hiddenInset, show:false,
     // theme-aware backing and first launch filling the visible work area.
-    let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: true)
+    let window: NSWindow = MainWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: true)
     private let background = NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .black : NSColor(srgbRed: 252/255, green: 252/255, blue: 252/255, alpha: 1)
     }
@@ -45,10 +56,6 @@ import ServiceManagement
         window.backgroundColor = background
         applyAppearance(defaults?.string(forKey: "appearance") ?? "system")
         zoom = min(1.6, max(0.7, defaults?.object(forKey: "pageZoom") as? Double ?? 1))
-        if !offscreen {
-            if !window.setFrameUsingName("AutopubMain"), let screen = NSScreen.main { window.setFrame(screen.visibleFrame, display: false) }
-            window.setFrameAutosaveName("AutopubMain")
-        }
         configureMenus(); reloadPage()
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in await self?.refresh() } }
         RunLoop.main.add(timer, forMode: .common); self.timer = timer
@@ -73,9 +80,31 @@ import ServiceManagement
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { showWindow(); return false }
     @objc func showWindow() {
+        let initial = firstShow
         firstShow = false
         guard !offscreen else { return }
         NSApp.setActivationPolicy(.regular); window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        if initial, let primary = NSScreen.screens.first {
+            // Read the original window and screen rects before AppKit can relocate an off-screen frame.
+            let saved = defaults?.string(forKey: "NSWindow Frame AutopubMain")?.split(separator: " ").map { Double($0) ?? .nan } ?? []
+            var frame = primary.visibleFrame
+            if saved.count == 8, saved.allSatisfy(\.isFinite) {
+                let rect = NSRect(x: saved[0], y: saved[1], width: saved[2], height: saved[3])
+                let screenRect = NSRect(x: saved[4], y: saved[5], width: saved[6], height: saved[7])
+                if !rect.isEmpty, !screenRect.isEmpty,
+                   let screen = NSScreen.screens.first(where: { $0.frame.contains(screenRect) }), rect.intersects(screen.frame) {
+                    frame = window.constrainFrameRect(rect, to: screen)
+                }
+            }
+            window.setFrameAutosaveName("AutopubMain")
+            window.setFrame(frame, display: true)
+            // First ordering/activation can enqueue a final screen constraint.
+            // Repair it once, never on subsequent focus changes or reopens.
+            DispatchQueue.main.async { [weak self, frame] in
+                guard let self, window.isVisible, window.frame != frame else { return }
+                window.setFrame(frame, display: true)
+            }
+        }
         placeTrafficLights()
     }
     private func present(_ content: NSView) {

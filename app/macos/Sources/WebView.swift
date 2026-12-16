@@ -2,19 +2,26 @@ import AppKit
 import WebKit
 
 @MainActor final class WebView: WKWebView {
-    private var lastMouseDown: NSEvent?
+    var lastMouseDown: NSEvent?
     var onDrop: (([String], CGPoint) -> Void)?
     var onPaste: (([String]) -> Void)?
 
-    override func mouseDown(with event: NSEvent) {
-        lastMouseDown = event
-        super.mouseDown(with: event)
-    }
-    func dragWindow() {
-        guard let event = lastMouseDown, event.window === window,
-              NSEvent.pressedMouseButtons & 1 != 0 else { return }
+    func dragWindow() -> String {
+        guard let window else { return "skipped: no window" }
+        let event: NSEvent, source: String
+        if let current = NSApp.currentEvent,
+           (current.type == .leftMouseDown || current.type == .leftMouseDragged), current.window === window {
+            event = current
+            source = current.type == .leftMouseDown ? "currentDown" : "currentDragged"
+        } else if let down = lastMouseDown, down.window === window {
+            event = down
+            source = "lastMouseDown"
+        } else {
+            return "skipped: no active left press in window"
+        }
         lastMouseDown = nil
-        window?.performDrag(with: event)
+        window.performDrag(with: event)
+        return "performDrag: \(source)"
     }
 
     private static let filesOnly: [NSPasteboard.ReadingOptionKey: Any] = [.urlReadingFileURLsOnly: true]

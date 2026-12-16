@@ -23,13 +23,17 @@ window.__wbNative = state => {
 };
 if (bridge) {
   document.documentElement.classList.add('native');
-  for (const [type, cmd] of [['mousedown', 'dragWindow'], ['dblclick', 'zoomWindow']]) {
-    document.addEventListener(type, e => {
-      if (e.button || e.defaultPrevented || !e.target.closest('#chrome,.strip,.botHead,.pageTitle') ||
-          e.target.closest('button,input,textarea,select,a,[draggable=true],[role=tab],.seam')) return;
-      send(cmd);
-    });
-  }
+  const controls = 'button,input,textarea,select,label,a,summary,dialog,[contenteditable],[draggable=true],' +
+    '[role=button],[role=tab],[role=separator],.botModel,.seam,#sideGrip,#assetGrip';
+  document.addEventListener('mousedown', e => {
+    if (e.button !== 0 || e.ctrlKey || !e.target.closest('#shell') || e.target.closest(controls)) return;
+    // Include gutters and the empty row above a page when the sidebar is folded.
+    if (e.clientY >= $('#chrome').getBoundingClientRect().bottom &&
+        !e.target.closest('.strip,.botHead,.pageTitle,.docHead')) return;
+    // AppKit can consume mouseup during performDrag; don't wait for dblclick.
+    e.preventDefault();
+    send(e.detail === 2 ? 'zoomWindow' : 'dragWindow');
+  }, true);
 }
 function openExternal(raw) {
   const url = safeURL(raw);
